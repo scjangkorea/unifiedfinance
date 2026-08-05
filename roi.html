@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>주식 Price Dashboard - 투자손익</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css?v=1785973401">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js?v=1785024003"></script>
+    <style>
+        .roi-summary-card {
+            background: var(--bg-surface);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: var(--shadow-sm);
+            text-align: center;
+            flex: 1;
+            min-width: 200px;
+        }
+        .roi-summary-title {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+        .roi-summary-value {
+            font-size: 24px;
+            font-weight: 700;
+        }
+        .account-row td {
+            text-align: right;
+            padding: 15px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .account-row td:first-child {
+            text-align: left;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="header">
+            <div class="logo-area">
+                <div class="logo-icon"><i class="fa-solid fa-chart-pie"></i></div>
+                <h1 class="app-title">종합 자산 Dashboard</h1>
+            </div>
+            <nav class="nav-menu">
+                <a href="index.html" class="nav-link"><i class="fa-solid fa-chart-line"></i> 대시보드</a>
+                <a href="roi.html" class="nav-link active"><i class="fa-solid fa-money-bill-trend-up"></i> 투자손익</a>
+                <a href="holdings.html" class="nav-link"><i class="fa-solid fa-wallet"></i> 보유현황</a>
+                <a href="pnl.html" class="nav-link"><i class="fa-solid fa-sack-dollar"></i> 주식손익</a>
+                <a href="daily_pnl.html" class="nav-link"><i class="fa-solid fa-calendar-days"></i> 일자별 손익</a>
+                <a href="dividend.html" class="nav-link"><i class="fa-solid fa-coins"></i> 배당금</a>
+                <a href="dividend_history.html" class="nav-link"><i class="fa-solid fa-list-check"></i> 배당실적</a>
+                <button id="dataManageBtn" class="nav-link" style="background:none; border:none; cursor:pointer; font-family:inherit; font-size:inherit; color:inherit; text-align:left; margin-left:10px;"><i class="fa-solid fa-database"></i> 백업/복원</button>
+            </nav>
+        </header>
+
+        <!-- ROI Header and Settings -->
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h2>투자원금 대비 수익률 (ROI)</h2>
+            <button id="openSettingsBtn" class="btn-secondary" style="padding: 10px 15px;"><i class="fa-solid fa-gear"></i> 원금 설정</button>
+        </div>
+
+        <!-- Total ROI Summary -->
+        <div style="display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 25px;" id="totalRoiSummary">
+            <div class="roi-summary-card">
+                <div class="roi-summary-title">총 투자원금</div>
+                <div class="roi-summary-value" id="summaryTotalPrincipal">로딩 중...</div>
+            </div>
+            <div class="roi-summary-card">
+                <div class="roi-summary-title">총 자산 평가금액 (현재 가치)</div>
+                <div class="roi-summary-value" id="summaryTotalCurrent">로딩 중...</div>
+            </div>
+            <div class="roi-summary-card">
+                <div class="roi-summary-title">총 평가손익</div>
+                <div class="roi-summary-value" id="summaryTotalPnl">-</div>
+            </div>
+            <div class="roi-summary-card">
+                <div class="roi-summary-title">총 수익률 (ROI)</div>
+                <div class="roi-summary-value" id="summaryTotalRoi">-</div>
+            </div>
+        </div>
+
+        <!-- Current Day Info Graphic -->
+        <div id="todayRoiGraphic" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border-radius: 12px; padding: 25px; color: white; display: flex; align-items: center; justify-content: space-between; margin-bottom: 25px; box-shadow: var(--shadow-md);">
+            <div>
+                <div style="font-size: 16px; color: #94a3b8; margin-bottom: 5px;">금일 수익 현황 (<span id="todayDateLabel"></span>)</div>
+                <div style="font-size: 32px; font-weight: 700; display: flex; align-items: center; gap: 15px;" id="todayPnlValue">
+                    -
+                </div>
+            </div>
+            <div style="text-align: right;">
+                <div style="font-size: 14px; color: #94a3b8; margin-bottom: 5px;">전일 대비 증감</div>
+                <div style="font-size: 20px; font-weight: 600;" id="todayDiffValue">-</div>
+            </div>
+        </div>
+
+        <!-- Chart Section -->
+        <div style="background: var(--bg-surface); padding: 20px; border-radius: 12px; box-shadow: var(--shadow-sm); margin-bottom: 25px;">
+            <div style="font-weight: 600; margin-bottom: 15px; font-size: 16px; display: flex; justify-content: space-between;">
+                <span>투자손익 및 자산 추이 (6월 1일부터)</span>
+            </div>
+            <div style="position: relative; height: 350px; width: 100%;" id="chartContainer">
+                <canvas id="roiChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Accounts Table -->
+        <div style="background: var(--bg-surface); border-radius: 12px; box-shadow: var(--shadow-sm); overflow: hidden; margin-bottom: 30px;">
+            <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr>
+                        <th style="text-align: left; padding: 15px; background: rgba(0,0,0,0.02); border-bottom: 2px solid var(--border-color);">계좌명</th>
+                        <th style="text-align: right; padding: 15px; background: rgba(0,0,0,0.02); border-bottom: 2px solid var(--border-color);">투자원금</th>
+                        <th style="text-align: right; padding: 15px; background: rgba(0,0,0,0.02); border-bottom: 2px solid var(--border-color);">현재 가치</th>
+                        <th style="text-align: right; padding: 15px; background: rgba(0,0,0,0.02); border-bottom: 2px solid var(--border-color);">평가손익</th>
+                        <th style="text-align: right; padding: 15px; background: rgba(0,0,0,0.02); border-bottom: 2px solid var(--border-color);">수익률 (ROI)</th>
+                    </tr>
+                </thead>
+                <tbody id="roiTableBody">
+                    <tr><td colspan="5" style="text-align:center; padding: 20px;">로딩 중...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center;">
+        <div style="background: var(--bg-surface); padding: 30px; border-radius: 12px; width: 90%; max-width: 500px; box-shadow: var(--shadow-lg);">
+            <h3 style="margin-bottom: 20px; margin-top: 0;">계좌별 초기 투자원금 설정</h3>
+            
+            <div style="display: flex; flex-direction: column; gap: 15px; margin-bottom: 25px;" id="principalInputs">
+                <!-- Inputs injected by JS -->
+            </div>
+            
+            <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                <button id="closeSettingsBtn" class="btn-secondary">취소</button>
+                <button id="saveSettingsBtn" class="btn-primary">저장</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="etf_dict.js?v=1785973401"></script>
+    <script src="stock_dict.js?v=1785973401"></script>
+    <script src="data_manager.js?v=1785973401"></script>
+    <script src="roi.js?v=1785973401"></script>
+
+    <!-- Data Manage Modal -->
+    <div id="dataManageModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; justify-content: center; align-items: center;">
+        <div style="background: var(--bg-surface); padding: 30px; border-radius: 12px; width: 90%; max-width: 500px; box-shadow: var(--shadow-lg);">
+            <h3 style="margin-bottom: 20px; margin-top: 0;"><i class="fa-solid fa-database"></i> 데이터 백업 및 복원</h3>
+            <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 14px;">현재 브라우저에 저장된 모든 투자 종목, 수량, 원금 등의 데이터를 백업 파일(JSON)로 저장하거나, 저장된 파일에서 데이터를 불러올 수 있습니다.</p>
+            
+            <div style="display: flex; gap: 15px; margin-bottom: 25px;">
+                <button id="backupDataBtn" class="btn-primary" style="flex: 1; padding: 12px; background: #3b82f6;"><i class="fa-solid fa-download"></i> 백업 파일 저장</button>
+                <button id="restoreDataBtn" class="btn-primary" style="flex: 1; padding: 12px; background: #f59e0b;"><i class="fa-solid fa-upload"></i> 파일에서 불러오기</button>
+            </div>
+            
+            <input type="file" id="restoreFileInput" accept=".json" style="display: none;">
+            
+            <div style="text-align: right;">
+                <button id="closeDataManageBtn" class="btn-secondary">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="data_manage.js?v=1785973401"></script>
+</body>
+</html>

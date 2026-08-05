@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.env
+# Ignore python scratch scripts created during development
+*.py
+!.gitignore

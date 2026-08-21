@@ -459,12 +459,12 @@ const renderChart = (dates, stockDailyPnlData) => {
                 y1: {
                     type: 'linear', position: 'left',
                     grid: { color: 'rgba(0, 0, 0, 0.05)' },
-                    ticks: { color: '#10b981', callback: (value) => new Intl.NumberFormat('ko-KR', { notation: "compact" }).format(value) + '원' }
+                    ticks: { color: '#10b981', callback: (value) => new Intl.NumberFormat('ko-KR', { notation: "compact", maximumFractionDigits: 1 }).format(value) + '원' }
                 },
                 y: {
                     type: 'linear', position: 'right',
                     grid: { drawOnChartArea: false },
-                    ticks: { color: '#38bdf8', callback: (value) => new Intl.NumberFormat('ko-KR', { notation: "compact" }).format(value) + '원' }
+                    ticks: { color: '#38bdf8', callback: (value) => new Intl.NumberFormat('ko-KR', { notation: "compact", maximumFractionDigits: 1 }).format(value) + '원' }
                 }
             },
             interaction: { mode: 'nearest', axis: 'x', intersect: false }
@@ -604,3 +604,20 @@ document.getElementById('updateDailyBtn').addEventListener('click', async () => 
 
 renderDailyPnl();
 
+document.getElementById('exportExcelBtn')?.addEventListener('click', () => {
+    const table = document.querySelector('.table-container table');
+    if (!table) return;
+    
+    // Create a clone of the table to manipulate for export (e.g., remove spans or formatting if necessary)
+    const clonedTable = table.cloneNode(true);
+    
+    // Create worksheet
+    const wb = XLSX.utils.table_to_book(clonedTable, {sheet: "일자별 손익", raw: true});
+    
+    // Format the date for the filename
+    const today = new Date();
+    const dateStr = today.getFullYear() + String(today.getMonth() + 1).padStart(2, '0') + String(today.getDate()).padStart(2, '0');
+    
+    // Save file
+    XLSX.writeFile(wb, `일자별_손익_${dateStr}.xlsx`);
+});

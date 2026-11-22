@@ -6,7 +6,7 @@
     <title>주식 Price Dashboard</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=1786171135">
+    <link rel="stylesheet" href="style.css?v=2026112201">
     <script src="https://cdn.jsdelivr.net/npm/chart.js?v=1785024003"></script>
 </head>
 <body>
@@ -31,17 +31,20 @@
 
         <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 15px; flex-wrap: wrap; gap: 10px; background: white; padding: 15px; border-radius: 8px; box-shadow: var(--shadow-sm);">
             <div style="display: flex; gap: 10px; align-items: center; flex: 1; flex-wrap: wrap;">
-                <div style="flex: 2; min-width: 200px;">
-                    <div style="font-size: 12px; color: #64748b; margin-bottom: 4px;">종목 검색</div>
-                    <input list="etfDatalist" id="etfSearchInput" placeholder="추가할 ETF 검색 (종목명 또는 코드)" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1;">
+                <div style="flex: 2; min-width: 220px;">
+                    <div style="font-size: 12px; color: #64748b; margin-bottom: 4px;">종목 검색 / 추가</div>
+                    <input list="etfDatalist" id="etfSearchInput" placeholder="종목명 (6자리코드) 또는 종목코드 예: KODEX 200 (069500)" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1;">
                     <datalist id="etfDatalist"></datalist>
                 </div>
                 <div style="flex: 1; min-width: 100px;">
                     <div style="font-size: 12px; color: #64748b; margin-bottom: 4px;">계좌</div>
-                    <select id="etfAccountSelect" style="padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; flex: 1;">
-                        <option value="kiwoom">키움</option>
-                        <option value="yuanta">유안타</option>
+                    <select id="etfAccountSelect" style="width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px;">
+                        <option value="dc">DC</option>
+                        <option value="irp">IRP</option>
                         <option value="isa">ISA</option>
+                        <option value="pension">연금저축</option>
+                        <option value="yuanta">유안타</option>
+                        <option value="kiwoom">키움</option>
                         <option value="shinhan">신한투자</option>
                     </select>
                 </div>
@@ -88,11 +91,11 @@
         </div>
     </div>
 
-    <script src="etf_dict.js?v=1786171135"></script>
-    <script src="stock_dict.js?v=1786171135"></script>
-    <script src="data_manager.js?v=1786171135"></script>
-    <script src="seed_data.js?v=1786171135"></script>
-    <script src="app.js?v=1786171135"></script>
+    <script src="etf_dict.js?v=2026112201"></script>
+    <script src="stock_dict.js?v=2026112201"></script>
+    <script src="data_manager.js?v=2026112201"></script>
+    <script src="seed_data.js?v=2026112201"></script>
+    <script src="app.js?v=2026112201"></script>
 
     <!-- Data Manage Modal -->
     <div id="dataManageModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; justify-content: center; align-items: center;">
@@ -113,6 +116,6 @@
         </div>
     </div>
 
-    <script src="data_manage.js?v=1786171135"></script>
+    <script src="data_manage.js?v=2026112201"></script>
 </body>
 </html>

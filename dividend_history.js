@@ -9,11 +9,9 @@ document.addEventListener('DOMContentLoaded', () => {
         return isNaN(num) ? 0 : num;
     };
     
-        const accountNames = {
-        'dc': 'DC', 'irp': 'IRP', 'isa': 'ISA', 'pension': '연금저축', 'yuanta': '유안타', 'kiwoom': '키움', 'shinhan': '신한투자',
-        'yuanta': '유안타',
-        'isa': 'ISA',
-        'shinhan': '신한투자'
+    const accountNames = typeof ACCOUNT_NAMES !== 'undefined' ? ACCOUNT_NAMES : {
+        'dc': 'DC', 'irp': 'IRP', 'isa': 'ISA', 'pension': '연금저축',
+        'yuanta': '유안타', 'kiwoom': '키움', 'shinhan': '신한투자'
     };
 
     let matrix = {};
@@ -21,11 +19,6 @@ document.addEventListener('DOMContentLoaded', () => {
         matrix = getUnifiedMatrix();
     } catch(e) {}
 
-    
-    if (!localStorage.getItem('manual_div_cleared_v8')) {
-        localStorage.removeItem('manualDividends');
-        localStorage.setItem('manual_div_cleared_v8', 'true');
-    }
     let manualDividends = {};
     try {
         manualDividends = JSON.parse(localStorage.getItem('manualDividends')) || {};
@@ -53,14 +46,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const getArrow = (sortKey) => `<span class="sort-arrow"></span>`;
 
     let headHtml = '<tr>';
-    headHtml += `<th class="sortable" data-sort="account" style="position: sticky; left: 0; background: var(--bg-surface); z-index: 20; box-shadow: 2px 0 5px -2px rgba(0,0,0,0.1);">계좌${getArrow('account')}</th>`;
-    headHtml += `<th class="sortable" data-sort="name" style="position: sticky; left: 60px; background: var(--bg-surface); z-index: 20; box-shadow: 2px 0 5px -2px rgba(0,0,0,0.1); min-width: 150px;">상품명${getArrow('name')}</th>`;
-    headHtml += `<th class="sortable" data-sort="rowTotal" style="position: sticky; left: 210px; background: var(--bg-surface); z-index: 20; box-shadow: 2px 0 5px -2px rgba(0,0,0,0.1); color: var(--accent-primary); min-width: 90px;">누적금액${getArrow('rowTotal')}</th>`;
-    headHtml += `<th class="sortable" data-sort="ratio" style="position: sticky; left: 300px; background: var(--bg-surface); z-index: 20; box-shadow: 2px 0 5px -2px rgba(0,0,0,0.1); color: var(--text-green); min-width: 70px;">누적율${getArrow('ratio')}</th>`;
+    headHtml += `<th class="sortable" data-sort="account" style="position: sticky; left: 0; top: 0; background: var(--bg-surface); z-index: 30; box-shadow: 2px 2px 5px -2px rgba(0,0,0,0.1);">계좌${getArrow('account')}</th>`;
+    headHtml += `<th class="sortable" data-sort="name" style="position: sticky; left: 60px; top: 0; background: var(--bg-surface); z-index: 30; box-shadow: 2px 2px 5px -2px rgba(0,0,0,0.1); min-width: 150px;">상품명${getArrow('name')}</th>`;
+    headHtml += `<th class="sortable" data-sort="rowTotal" style="position: sticky; left: 210px; top: 0; background: var(--bg-surface); z-index: 30; box-shadow: 2px 2px 5px -2px rgba(0,0,0,0.1); color: var(--accent-primary); min-width: 90px;">누적금액${getArrow('rowTotal')}</th>`;
+    headHtml += `<th class="sortable" data-sort="ratio" style="position: sticky; left: 300px; top: 0; background: var(--bg-surface); z-index: 30; box-shadow: 2px 2px 5px -2px rgba(0,0,0,0.1); color: var(--text-green); min-width: 70px;">누적율${getArrow('ratio')}</th>`;
     
     months.forEach(m => {
         const shortM = m.substring(2);
-        headHtml += `<th class="sortable" data-sort="m_${m}">${shortM}<span class="sort-arrow"></span></th>`;
+        headHtml += `<th class="sortable" data-sort="m_${m}" style="position: sticky; top: 0; background: var(--bg-surface); z-index: 20; box-shadow: 0 2px 5px -2px rgba(0,0,0,0.1);">${shortM}<span class="sort-arrow"></span></th>`;
     });
     headHtml += '</tr>';
     thead.innerHTML = headHtml;
@@ -112,7 +105,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 
                 // Strict filter: only include if itemName is a valid stock in unifiedDict
                 const validStockNames = Object.values(unifiedDict);
-                if (!validStockNames.includes(itemName)) return;
+                if (!validStockNames.includes(itemName) && itemName !== '기타') return;
                 
                 rowsData.push({
                     key: compKey,
@@ -139,8 +132,30 @@ document.addEventListener('DOMContentLoaded', () => {
             
             // Strict filter: only include if itemName is a valid stock in unifiedDict
             const validStockNames = Object.values(unifiedDict);
-            if (!validStockNames.includes(itemName)) return;
+            if (!validStockNames.includes(itemName) && itemName !== '기타') return;
 
+            rowsData.push({
+                key: compKey,
+                account: accLabel,
+                name: itemName,
+                qty: 0,
+                invested: 0,
+                code: null,
+                monthly: {},
+                rowTotal: 0,
+                ratio: 0
+            });
+            allKeys.add(compKey);
+        }
+    });
+
+    
+    // Add "기타" (Other) for each account
+    const accLabels = ['DC', 'IRP', 'ISA', '연금저축', '유안타', '키움', '신한투자'];
+    accLabels.forEach(accLabel => {
+        const itemName = '기타';
+        const compKey = `${accLabel}_${itemName}`;
+        if (!allKeys.has(compKey)) {
             rowsData.push({
                 key: compKey,
                 account: accLabel,
@@ -339,6 +354,36 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     renderTable();
+
+    thead.querySelectorAll('th.sortable').forEach(th => {
+        th.addEventListener('click', (e) => {
+            const field = e.currentTarget.dataset.sort;
+            if (currentSort.field === field) {
+                currentSort.direction *= -1;
+            } else {
+                currentSort.field = field;
+                currentSort.direction = (field === 'account' || field === 'name') ? 1 : -1;
+            }
+
+            thead.querySelectorAll('th.sortable .sort-arrow').forEach(el => {
+                el.className = 'sort-arrow';
+                el.innerHTML = '';
+            });
+
+            const arrow = e.currentTarget.querySelector('.sort-arrow');
+            if (arrow) {
+                if (currentSort.direction === 1) {
+                    arrow.className = 'sort-arrow asc';
+                    arrow.innerHTML = '▲';
+                } else {
+                    arrow.className = 'sort-arrow desc';
+                    arrow.innerHTML = '▼';
+                }
+            }
+
+            renderTable();
+        });
+    });
 
     // Chart Logic
     const showChartBtn = document.getElementById('showChartBtn');

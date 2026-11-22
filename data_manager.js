@@ -1,49 +1,28 @@
+const ACCOUNT_LIST = ['dc', 'irp', 'isa', 'pension', 'yuanta', 'kiwoom', 'shinhan'];
+const ACCOUNT_NAMES = {
+    dc: 'DC',
+    irp: 'IRP',
+    isa: 'ISA',
+    pension: '연금저축',
+    yuanta: '유안타',
+    kiwoom: '키움',
+    shinhan: '신한투자'
+};
 
-(function seedStockHoldingsV2() {
-    if (localStorage.getItem('stockSeeded2') === 'true') return;
-    
-    const missingStocks = {
-        '0008Z0': { shinhan: { qty: 1350, amt: 46203500 } }, // 에스엔시스
-        '489790': { shinhan: { qty: 250, amt: 22375000 } }   // 한화비전
-    };
-    
-    let stockM = {};
-    try { stockM = JSON.parse(localStorage.getItem('stockHoldingsMatrix')) || {}; } catch(e){}
-    
-    for (const code in missingStocks) {
-        if (!stockM[code]) stockM[code] = {};
-        for (const acc in missingStocks[code]) {
-            if (!stockM[code][acc] || !stockM[code][acc].qty) {
-                stockM[code][acc] = missingStocks[code][acc];
-            }
-        }
-    }
-    
-    localStorage.setItem('stockHoldingsMatrix', JSON.stringify(stockM));
-    
-    // Also clean up old incorrect codes if they exist
-    if (stockM['030680']) {
-        delete stockM['030680'];
-        localStorage.setItem('stockHoldingsMatrix', JSON.stringify(stockM));
-    }
-    if (stockM['012450']) {
-        delete stockM['012450'];
-        localStorage.setItem('stockHoldingsMatrix', JSON.stringify(stockM));
-    }
-    
-    let etfM = {};
-    try { etfM = JSON.parse(localStorage.getItem('holdingsMatrix')) || {}; } catch(e){}
-    if (etfM['030680']) { delete etfM['030680']; localStorage.setItem('holdingsMatrix', JSON.stringify(etfM)); }
-    if (etfM['012450']) { delete etfM['012450']; localStorage.setItem('holdingsMatrix', JSON.stringify(etfM)); }
+const getLocalDateStr = (date = new Date()) => {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+};
 
-    localStorage.setItem('stockSeeded2', 'true');
-    console.log('Seeded missing stocks v2!');
-})();
-
+const getLocalDateCompact = (date = new Date()) => {
+    return getLocalDateStr(date).replace(/-/g, '');
+};
 
 (function seedEtfHoldings() {
     if (localStorage.getItem('etfSeeded2') === 'true') return;
-    
+
     const etfHoldings = {
         '0105E0': { dc: { qty: 10500, amt: 114519960 } },
         '395160': { dc: { qty: 3000, amt: 69470500 } },
@@ -70,30 +49,27 @@
         '0193T0': { isa: { qty: 500, amt: 18987500 } },
         '0193W0': { shinhan: { qty: 1500, amt: 43711667 } }
     };
-    
+
     let etfM = {};
-    try { etfM = JSON.parse(localStorage.getItem('holdingsMatrix')) || {}; } catch(e){}
-    
+    try { etfM = JSON.parse(localStorage.getItem('holdingsMatrix')) || {}; } catch (e) {}
+
     for (const code in etfHoldings) {
         if (!etfM[code]) etfM[code] = {};
         for (const acc in etfHoldings[code]) {
-            // Only overwrite if it doesn't exist or is 0, to not overwrite user edits
             if (!etfM[code][acc] || !etfM[code][acc].qty) {
-                etfM[code][acc] = etfHoldings[code][acc];
+                etfM[code][acc] = { ...etfHoldings[code][acc] };
             }
         }
     }
-    
+
     localStorage.setItem('holdingsMatrix', JSON.stringify(etfM));
     localStorage.setItem('etfSeeded2', 'true');
-    console.log('Seeded ETF holdings v2!');
 })();
 
-
-(function seedUserHoldings() {
+(function seedStockHoldings() {
     if (localStorage.getItem('unifiedSeeded') === 'true') return;
-    
-    const initialHoldings = {
+
+    const initialStockHoldings = {
         '439090': { kiwoom: { qty: 150, amt: 3712500 } },
         '096770': { kiwoom: { qty: 15, amt: 3352500 } },
         '007070': { yuanta: { qty: 1124, amt: 35899285 } },
@@ -112,99 +88,169 @@
         '014680': { shinhan: { qty: 200, amt: 57219587 } },
         '489790': { shinhan: { qty: 250, amt: 22375000 } }
     };
-    
-    let etfM = {};
-    try { etfM = JSON.parse(localStorage.getItem('holdingsMatrix')) || {}; } catch(e){}
-    
-    // Migration for SNS stock code change
-    if (etfM['030680']) {
-        if (!etfM['0008Z0']) etfM['0008Z0'] = {};
-        for (const acc in etfM['030680']) {
-            etfM['0008Z0'][acc] = etfM['030680'][acc];
+
+    let stockM = {};
+    try { stockM = JSON.parse(localStorage.getItem('stockHoldingsMatrix')) || {}; } catch (e) {}
+
+    // Clean up old incorrect stock codes if present
+    delete stockM['030680'];
+    delete stockM['012450'];
+
+    for (const code in initialStockHoldings) {
+        if (!stockM[code]) stockM[code] = {};
+        for (const acc in initialStockHoldings[code]) {
+            if (!stockM[code][acc] || !stockM[code][acc].qty) {
+                stockM[code][acc] = { ...initialStockHoldings[code][acc] };
+            }
         }
-        delete etfM['030680'];
-        localStorage.setItem('holdingsMatrix', JSON.stringify(etfM));
     }
 
-    // Migration for Hanwha Vision stock code change
-    if (etfM['012450']) {
-        if (!etfM['489790']) etfM['489790'] = {};
-        for (const acc in etfM['012450']) {
-            etfM['489790'][acc] = etfM['012450'][acc];
-        }
-        delete etfM['012450'];
-        localStorage.setItem('holdingsMatrix', JSON.stringify(etfM));
-    }
-
-    for (const code in initialHoldings) {
-        if (!etfM[code]) etfM[code] = {};
-        for (const acc in initialHoldings[code]) {
-            etfM[code][acc] = initialHoldings[code][acc];
-        }
-    }
-    
-    localStorage.setItem('holdingsMatrix', JSON.stringify(etfM));
+    localStorage.setItem('stockHoldingsMatrix', JSON.stringify(stockM));
+    localStorage.setItem('stockSeeded2', 'true');
     localStorage.setItem('unifiedSeeded', 'true');
-    console.log('Seeded unified user holdings!');
+})();
+
+// One-time safe deduplication for browsers affected by earlier double-seeding (e.g. 0008Z0, 489790)
+(function dedupHoldingsV1() {
+    if (localStorage.getItem('dedupHoldingsV1') === 'true') return;
+
+    let stockM = {};
+    let etfM = {};
+    try { stockM = JSON.parse(localStorage.getItem('stockHoldingsMatrix')) || {}; } catch (e) {}
+    try { etfM = JSON.parse(localStorage.getItem('holdingsMatrix')) || {}; } catch (e) {}
+
+    let changed = false;
+    const isEtf = (code) => typeof etfDict !== 'undefined' && Boolean(etfDict[code]);
+    const isStock = (code) => typeof stockDict !== 'undefined' && Boolean(stockDict[code]);
+
+    // Remove legacy incorrect codes
+    ['030680', '012450'].forEach(oldCode => {
+        if (stockM[oldCode]) { delete stockM[oldCode]; changed = true; }
+        if (etfM[oldCode]) { delete etfM[oldCode]; changed = true; }
+    });
+
+    // Move stockDict items from holdingsMatrix -> stockHoldingsMatrix without doubling
+    for (const code of Object.keys(etfM)) {
+        if (isStock(code) && !isEtf(code)) {
+            if (!stockM[code]) stockM[code] = {};
+            for (const acc in etfM[code]) {
+                if (!stockM[code][acc] || !Number(stockM[code][acc].qty)) {
+                    stockM[code][acc] = etfM[code][acc];
+                }
+            }
+            delete etfM[code];
+            changed = true;
+        }
+    }
+
+    // Move etfDict items from stockHoldingsMatrix -> holdingsMatrix without doubling
+    for (const code of Object.keys(stockM)) {
+        if (isEtf(code)) {
+            if (!etfM[code]) etfM[code] = {};
+            for (const acc in stockM[code]) {
+                if (!etfM[code][acc] || !Number(etfM[code][acc].qty)) {
+                    etfM[code][acc] = stockM[code][acc];
+                }
+            }
+            delete stockM[code];
+            changed = true;
+        }
+    }
+
+    if (changed) {
+        localStorage.setItem('stockHoldingsMatrix', JSON.stringify(stockM));
+        localStorage.setItem('holdingsMatrix', JSON.stringify(etfM));
+    }
+    localStorage.setItem('dedupHoldingsV1', 'true');
 })();
 
 const getUnifiedDict = () => {
-    let etf = (typeof etfDict !== "undefined") ? etfDict : {};
-    let stock = (typeof stockDict !== "undefined") ? stockDict : {};
-    return { ...etf, ...stock };
+    const etf = (typeof etfDict !== 'undefined') ? etfDict : {};
+    const stock = (typeof stockDict !== 'undefined') ? stockDict : {};
+    let custom = {};
+    try {
+        custom = JSON.parse(localStorage.getItem('customEtfs')) || {};
+    } catch (e) {}
+    return { ...etf, ...stock, ...custom };
 };
 const unifiedDict = getUnifiedDict();
 
 const getUnifiedMatrix = () => {
     let stockM = {};
     let etfM = {};
-    try { stockM = JSON.parse(localStorage.getItem('stockHoldingsMatrix')) || {}; } catch(e){}
-    try { etfM = JSON.parse(localStorage.getItem('holdingsMatrix')) || {}; } catch(e){}
-    
-    const combined = { ...stockM };
-    for (const code in etfM) {
-        if (!combined[code]) {
-            combined[code] = etfM[code];
-        } else {
-            // merge accounts
-            for (const acc in etfM[code]) {
+    try { stockM = JSON.parse(localStorage.getItem('stockHoldingsMatrix')) || {}; } catch (e) {}
+    try { etfM = JSON.parse(localStorage.getItem('holdingsMatrix')) || {}; } catch (e) {}
+
+    const combined = {};
+
+    const mergeSource = (source) => {
+        for (const code in source) {
+            if (!combined[code]) combined[code] = {};
+            for (const acc in source[code]) {
+                const entry = source[code][acc];
+                if (!entry) continue;
                 if (!combined[code][acc]) {
-                    combined[code][acc] = etfM[code][acc];
+                    combined[code][acc] = { ...entry };
                 } else {
-                    combined[code][acc].qty = (combined[code][acc].qty || 0) + (etfM[code][acc].qty || 0);
-                    combined[code][acc].amt = (combined[code][acc].amt || 0) + (etfM[code][acc].amt || 0);
+                    const prevQty = Number(combined[code][acc].qty) || 0;
+                    const prevAmt = Number(combined[code][acc].amt) || 0;
+                    const addQty = Number(entry.qty) || 0;
+                    const addAmt = Number(entry.amt) || 0;
+                    combined[code][acc] = {
+                        qty: prevQty + addQty,
+                        amt: prevAmt + addAmt
+                    };
                 }
             }
         }
-    }
+    };
+
+    mergeSource(stockM);
+    mergeSource(etfM);
     return combined;
+};
+
+const saveUnifiedMatrix = (data) => {
+    const stockM = {};
+    const etfM = {};
+    for (const code in data) {
+        if (typeof etfDict !== 'undefined' && etfDict[code]) {
+            etfM[code] = data[code];
+        } else if (typeof stockDict !== 'undefined' && stockDict[code]) {
+            stockM[code] = data[code];
+        } else {
+            stockM[code] = data[code];
+        }
+    }
+    localStorage.setItem('stockHoldingsMatrix', JSON.stringify(stockM));
+    localStorage.setItem('holdingsMatrix', JSON.stringify(etfM));
 };
 
 const getUnifiedDailyPnl = () => {
     let stockP = {};
     let etfP = {};
-    try { stockP = JSON.parse(localStorage.getItem('stockDailyPnlData')) || {}; } catch(e){}
-    try { etfP = JSON.parse(localStorage.getItem('dailyPnlData')) || {}; } catch(e){}
-    
+    try { stockP = JSON.parse(localStorage.getItem('stockDailyPnlData')) || {}; } catch (e) {}
+    try { etfP = JSON.parse(localStorage.getItem('dailyPnlData')) || {}; } catch (e) {}
+
     const allDates = new Set([...Object.keys(stockP), ...Object.keys(etfP)]);
     const unified = {};
-    
+
     for (const date of allDates) {
         const s = stockP[date] || { items: {} };
         const e = etfP[date] || { items: {} };
-        const mergedItems = { ...e.items, ...s.items };
-        
+        const mergedItems = { ...(e.items || {}), ...(s.items || {}) };
+
         let totalInvested = 0;
         let totalCurrentValue = 0;
         let totalPnl = 0;
-        
+
         for (const code in mergedItems) {
             const item = mergedItems[code];
             totalInvested += (Number(item.amount) || 0);
             totalCurrentValue += (Number(item.currentValue) || 0);
             totalPnl += (Number(item.pnl) || 0);
         }
-        
+
         unified[date] = {
             totalInvested,
             totalCurrentValue,

@@ -26,9 +26,9 @@ const initDividendPage = () => {
         amtMap[code] = totalAmt;
     });
 
-    if (!UNIFIED_DIVIDEND_DATA) {
-        window.UNIFIED_DIVIDEND_DATA = {};
-    }
+    const dividendData = (typeof UNIFIED_DIVIDEND_DATA !== 'undefined' && UNIFIED_DIVIDEND_DATA)
+        ? UNIFIED_DIVIDEND_DATA
+        : {};
     
     // Generate all months from 2025-01 to current month
     const now = new Date();
@@ -56,7 +56,7 @@ const initDividendPage = () => {
     
     // We only want to show cards for registered ETFs in UNIFIED_DIVIDEND_DATA
     sortedCodes.forEach(code => {
-        const stockInfo = UNIFIED_DIVIDEND_DATA[code] || { name: unifiedDict[code] || code, history: [] };
+        const stockInfo = dividendData[code] || { name: unifiedDict[code] || code, history: [] };
         
         // Ensure it's in our holdings or at least registered
         if (!unifiedDict[code]) return;

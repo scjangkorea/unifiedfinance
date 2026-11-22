@@ -26,9 +26,3 @@ const etfDict = {
 };
 
 
-try {
-    const customEtfs = JSON.parse(localStorage.getItem('customEtfs')) || {};
-    Object.assign(unifiedDict, customEtfs);
-} catch (e) {}
-
-

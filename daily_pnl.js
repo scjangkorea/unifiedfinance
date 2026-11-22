@@ -53,34 +53,41 @@ const getTransformedDailyPnlData = () => {
 const fetchHistoricalPrices = (code) => {
     return new Promise((resolve) => {
         const callbackName = 'jsonp_hist_' + code + '_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
-        const timeout = setTimeout(() => {
-            if (window[callbackName]) {
-                delete window[callbackName];
-                resolve({});
-            }
-        }, 3000);
+        const script = document.createElement('script');
+        let settled = false;
+
+        const finish = (val) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timeout);
+            if (window[callbackName]) delete window[callbackName];
+            if (script.parentNode) script.parentNode.removeChild(script);
+            resolve(val);
+        };
+
+        const timeout = setTimeout(() => finish({}), 5000);
 
         window[callbackName] = (data) => {
-            clearTimeout(timeout);
-            delete window[callbackName];
-            if (script.parentNode) script.parentNode.removeChild(script);
-            if(data && data.length > 1) {
+            if (data && data.length > 1) {
                 const result = {};
-                for(let i=1; i<data.length; i++) {
+                for (let i = 1; i < data.length; i++) {
                     const dateStr = data[i][0];
                     if (dateStr.length === 8) {
-                        const formattedDate = `${dateStr.slice(0,4)}-${dateStr.slice(4,6)}-${dateStr.slice(6,8)}`;
+                        const formattedDate = `${dateStr.slice(0, 4)}-${dateStr.slice(4, 6)}-${dateStr.slice(6, 8)}`;
                         result[formattedDate] = parseInt(data[i][4], 10);
                     }
                 }
-                resolve(result);
+                finish(result);
             } else {
-                resolve({});
+                finish({});
             }
         };
-        const script = document.createElement('script');
-        script.src = `https://api.finance.naver.com/siseJson.naver?symbol=${code}&requestType=1&startTime=20250101&endTime=${new Date().toISOString().slice(0,10).replace(/-/g,'')}&timeframe=day&_callback=${callbackName}`;
-        script.onerror = () => { clearTimeout(timeout); resolve({}); };
+
+        const endTime = typeof getLocalDateCompact === 'function'
+            ? getLocalDateCompact()
+            : new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        script.src = `https://api.finance.naver.com/siseJson.naver?symbol=${code}&requestType=1&startTime=20250101&endTime=${endTime}&timeframe=day&_callback=${callbackName}`;
+        script.onerror = () => finish({});
         document.body.appendChild(script);
     });
 };
@@ -201,7 +208,7 @@ const renderDailyPnl = () => {
         const name = allEtfs[code];
         const latestItem = stockDailyPnlData[latestDate].items[code] || { amount: 0 };
         
-        let rowHtml = `<tr><td style="text-align:left; font-weight:600; position: sticky; left: 0; background: var(--bg-surface); z-index: 10; box-shadow: 2px 0 5px -2px rgba(0,0,0,0.1);"><span style="cursor: pointer; color: var(--accent-primary); text-decoration: underline;" onclick="showEtfDetails('${code}', '${name}')">${name}</span></td>`;
+        let rowHtml = `<tr><td style="text-align:left; font-weight:600; position: sticky; left: 0; background: var(--bg-surface); z-index: 10; box-shadow: 2px 0 5px -2px rgba(0,0,0,0.1);"><span class="etf-detail-trigger" data-code="${code}" style="cursor: pointer; color: var(--accent-primary); text-decoration: underline;">${name}</span></td>`;
         rowHtml += `<td>${formatCurrency(latestItem.amount)}원</td>`;
         
         dates.forEach(date => {
@@ -219,6 +226,13 @@ const renderDailyPnl = () => {
         });
         rowHtml += '</tr>';
         tbody.innerHTML += rowHtml;
+    });
+
+    tbody.querySelectorAll('.etf-detail-trigger').forEach(span => {
+        span.addEventListener('click', () => {
+            const code = span.dataset.code;
+            showEtfDetails(code, allEtfs[code] || code);
+        });
     });
 
     // Render recent 3 days summary
@@ -524,10 +538,13 @@ document.getElementById('updateDailyBtn').addEventListener('click', async () => 
 
     const stockDailyPnlData = getUnifiedDailyPnl();
     
-    // Fetch all historical prices for holdings
+    // Fetch all historical prices for holdings in concurrent batches
     const histData = {};
-    for (const item of holdings) {
-        histData[item.code] = await fetchHistoricalPrices(item.code);
+    for (let i = 0; i < holdings.length; i += 6) {
+        const batch = holdings.slice(i, i + 6);
+        await Promise.all(batch.map(async (item) => {
+            histData[item.code] = await fetchHistoricalPrices(item.code);
+        }));
     }
     
     // Collect all unique dates from histData

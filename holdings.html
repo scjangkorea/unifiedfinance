@@ -6,7 +6,8 @@
     <title>보유현황 - 주식 Price Dashboard</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=1786171135">
+    <link rel="stylesheet" href="style.css?v=2026112201">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
 <body>
     <div class="app-container">
@@ -39,7 +40,7 @@
             <table style="min-width: 1000px; font-size: 13px;">
                 <thead>
                 <tr>
-                    <th rowspan="2" style="position:sticky; left:0; z-index:2; background:#f8fafc; border-bottom: 2px solid #e2e8f0; width: 150px;">종목명</th>
+                    <th rowspan="2" class="sortable" data-sort="name" style="position:sticky; left:0; z-index:2; background:#f8fafc; border-bottom: 2px solid #e2e8f0; width: 150px;">종목명<span class="sort-arrow"></span></th>
                     <th rowspan="2" style="background:#f8fafc; border-bottom: 2px solid #e2e8f0; width: 80px;">종목코드</th>
                     <th colspan="2" style="background:#f8fafc; border-bottom: 1px solid #e2e8f0; border-left: 1px solid rgba(0,0,0,0.1);">DC</th>
                     <th colspan="2" style="background:#f8fafc; border-bottom: 1px solid #e2e8f0; border-left: 1px solid rgba(0,0,0,0.1);">IRP</th>
@@ -48,24 +49,24 @@
                     <th colspan="2" style="background:#f8fafc; border-bottom: 1px solid #e2e8f0; border-left: 1px solid rgba(0,0,0,0.1);">유안타</th>
                     <th colspan="2" style="background:#f8fafc; border-bottom: 1px solid #e2e8f0; border-left: 1px solid rgba(0,0,0,0.1);">키움</th>
                     <th colspan="2" style="background:#f8fafc; border-bottom: 1px solid #e2e8f0; border-left: 1px solid rgba(0,0,0,0.1);">신한투자</th>
-                    <th rowspan="2" style="background:#f8fafc; border-bottom: 2px solid #e2e8f0; border-left: 1px solid rgba(0,0,0,0.1);">종목 총수량</th>
-                    <th rowspan="2" style="background:#f8fafc; border-bottom: 2px solid #e2e8f0;">종목 총금액</th>
+                    <th rowspan="2" class="sortable" data-sort="totalQty" style="background:#f8fafc; border-bottom: 2px solid #e2e8f0; border-left: 1px solid rgba(0,0,0,0.1);">종목 총수량<span class="sort-arrow"></span></th>
+                    <th rowspan="2" class="sortable" data-sort="total" style="background:#f8fafc; border-bottom: 2px solid #e2e8f0;">종목 총금액<span class="sort-arrow"></span></th>
                 </tr>
                 <tr>
-                    <th style="border-left: 1px solid rgba(0,0,0,0.1);">수량</th>
-                    <th>평단가</th>
-                    <th style="border-left: 1px solid rgba(0,0,0,0.1);">수량</th>
-                    <th>평단가</th>
-                    <th style="border-left: 1px solid rgba(0,0,0,0.1);">수량</th>
-                    <th>평단가</th>
-                    <th style="border-left: 1px solid rgba(0,0,0,0.1);">수량</th>
-                    <th>평단가</th>
-                    <th style="border-left: 1px solid rgba(0,0,0,0.1);">수량</th>
-                    <th>평단가</th>
-                    <th style="border-left: 1px solid rgba(0,0,0,0.1);">수량</th>
-                    <th>평단가</th>
-                    <th style="border-left: 1px solid rgba(0,0,0,0.1);">수량</th>
-                    <th>평단가</th>
+                    <th class="sortable" data-acc="dc" data-sort="qty" style="border-left: 1px solid rgba(0,0,0,0.1);">수량<span class="sort-arrow"></span></th>
+                    <th class="sortable" data-acc="dc" data-sort="avgPrice">평단가<span class="sort-arrow"></span></th>
+                    <th class="sortable" data-acc="irp" data-sort="qty" style="border-left: 1px solid rgba(0,0,0,0.1);">수량<span class="sort-arrow"></span></th>
+                    <th class="sortable" data-acc="irp" data-sort="avgPrice">평단가<span class="sort-arrow"></span></th>
+                    <th class="sortable" data-acc="isa" data-sort="qty" style="border-left: 1px solid rgba(0,0,0,0.1);">수량<span class="sort-arrow"></span></th>
+                    <th class="sortable" data-acc="isa" data-sort="avgPrice">평단가<span class="sort-arrow"></span></th>
+                    <th class="sortable" data-acc="pension" data-sort="qty" style="border-left: 1px solid rgba(0,0,0,0.1);">수량<span class="sort-arrow"></span></th>
+                    <th class="sortable" data-acc="pension" data-sort="avgPrice">평단가<span class="sort-arrow"></span></th>
+                    <th class="sortable" data-acc="yuanta" data-sort="qty" style="border-left: 1px solid rgba(0,0,0,0.1);">수량<span class="sort-arrow"></span></th>
+                    <th class="sortable" data-acc="yuanta" data-sort="avgPrice">평단가<span class="sort-arrow"></span></th>
+                    <th class="sortable" data-acc="kiwoom" data-sort="qty" style="border-left: 1px solid rgba(0,0,0,0.1);">수량<span class="sort-arrow"></span></th>
+                    <th class="sortable" data-acc="kiwoom" data-sort="avgPrice">평단가<span class="sort-arrow"></span></th>
+                    <th class="sortable" data-acc="shinhan" data-sort="qty" style="border-left: 1px solid rgba(0,0,0,0.1);">수량<span class="sort-arrow"></span></th>
+                    <th class="sortable" data-acc="shinhan" data-sort="avgPrice">평단가<span class="sort-arrow"></span></th>
                 </tr>
             </thead>
                 <tbody id="holdingsTableBody">
@@ -75,11 +76,11 @@
         </div>
     </div>
 
-    <script src="etf_dict.js?v=1786171135"></script>
-    <script src="stock_dict.js?v=1786171135"></script>
-    <script src="data_manager.js?v=1786171135"></script>
-    <script src="seed_data.js?v=1786171135"></script>
-    <script src="holdings.js?v=1786171135"></script>
+    <script src="etf_dict.js?v=2026112201"></script>
+    <script src="stock_dict.js?v=2026112201"></script>
+    <script src="data_manager.js?v=2026112201"></script>
+    <script src="seed_data.js?v=2026112201"></script>
+    <script src="holdings.js?v=2026112201"></script>
 
     <!-- Data Manage Modal -->
     <div id="dataManageModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; justify-content: center; align-items: center;">
@@ -100,6 +101,6 @@
         </div>
     </div>
 
-    <script src="data_manage.js?v=1786171135"></script>
+    <script src="data_manage.js?v=2026112201"></script>
 </body>
 </html>

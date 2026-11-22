@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>배당금 - 주식 Price Dashboard</title>
+    <title>배당실적 - 주식 Price Dashboard</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=1786171135">
+    <link rel="stylesheet" href="style.css?v=2026112201">
     <script src="https://cdn.jsdelivr.net/npm/chart.js?v=1784814618"></script>
 </head>
 <body>
@@ -14,8 +14,8 @@
         <!-- Header -->
         <header class="header">
             <div class="logo-area">
-                <div class="logo-icon"><i class="fa-solid fa-coins"></i></div>
-                <h1 class="app-title">배당금 관리</h1>
+                <div class="logo-icon"><i class="fa-solid fa-list-check"></i></div>
+                <h1 class="app-title">배당실적</h1>
             </div>
             <nav class="nav-menu">
                 <a href="index.html" class="nav-link"><i class="fa-solid fa-chart-line"></i> 대시보드</a>
@@ -23,7 +23,7 @@
                 <a href="holdings.html" class="nav-link"><i class="fa-solid fa-wallet"></i> 보유현황</a>
                 <a href="pnl.html" class="nav-link"><i class="fa-solid fa-sack-dollar"></i> 주식손익</a>
                 <a href="daily_pnl.html" class="nav-link"><i class="fa-solid fa-calendar-days"></i> 일자별 손익</a>
-                <a href="dividend.html" class="nav-link"><i class="fa-solid fa-coins"></i> 예상배당금</a>
+                <a href="dividend.html" class="nav-link"><i class="fa-solid fa-coins"></i> 배당금</a>
                 <a href="dividend_history.html" class="nav-link active"><i class="fa-solid fa-list-check"></i> 배당실적</a>
                 <button id="dataManageBtn" class="nav-link" style="background:none; border:none; cursor:pointer; font-family:inherit; font-size:inherit; color:inherit; text-align:left; margin-left:10px;"><i class="fa-solid fa-database"></i> 백업/복원</button>
             </nav>
@@ -68,12 +68,12 @@
         </div>
     </div>
 
-    <script src="etf_dict.js?v=1786171135"></script>
-    <script src="stock_dict.js?v=1786171135"></script>
-    <script src="data_manager.js?v=1786171135"></script>
-    <script src="seed_data.js?v=1786171135"></script>
-    <script src="dividend_data.js?v=1786171135"></script>
-    <script src="dividend_history.js?v=1786171135"></script>
+    <script src="etf_dict.js?v=2026112201"></script>
+    <script src="stock_dict.js?v=2026112201"></script>
+    <script src="data_manager.js?v=2026112201"></script>
+    <script src="seed_data.js?v=2026112201"></script>
+    <script src="dividend_data.js?v=2026112201"></script>
+    <script src="dividend_history.js?v=2026112201"></script>
 
     <!-- Data Manage Modal -->
     <div id="dataManageModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; justify-content: center; align-items: center;">
@@ -94,6 +94,6 @@
         </div>
     </div>
 
-    <script src="data_manage.js?v=1786171135"></script>
+    <script src="data_manage.js?v=2026112201"></script>
 </body>
 </html>

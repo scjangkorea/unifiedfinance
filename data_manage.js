@@ -31,7 +31,9 @@ document.addEventListener('DOMContentLoaded', () => {
             
             const a = document.createElement('a');
             a.href = url;
-            const dateStr = new Date().toISOString().slice(0,10).replace(/-/g, '');
+            const dateStr = typeof getLocalDateCompact === 'function'
+                ? getLocalDateCompact()
+                : new Date().toISOString().slice(0, 10).replace(/-/g, '');
             a.download = `dashboard_backup_${dateStr}.json`;
             document.body.appendChild(a);
             a.click();
@@ -59,7 +61,7 @@ document.addEventListener('DOMContentLoaded', () => {
             try {
                 const restoredData = JSON.parse(event.target.result);
                 
-                if (confirm('파일의 데이터로 브라우저 데이터를 덮어쓰시겠습니까?\\n(기존 데이터는 삭제되며, 이 작업은 되돌릴 수 없습니다.)')) {
+                if (confirm('파일의 데이터로 브라우저 데이터를 덮어쓰시겠습니까?\n(기존 데이터는 삭제되며, 이 작업은 되돌릴 수 없습니다.)')) {
                     // Optional: clear existing data? Usually yes, to avoid orphan keys, but let's just overwrite existing/new.
                     // Actually, clearing ensures it perfectly matches the backup.
                     localStorage.clear();

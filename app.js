@@ -8,35 +8,53 @@ const chartInstances = {};
 const fetchNaverFinance = (code) => {
     return new Promise((resolve) => {
         const callbackName = 'jsonp_' + code + '_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
-        const timeout = setTimeout(() => {
-            if (window[callbackName]) {
-                delete window[callbackName];
-                resolve(null);
-            }
-        }, 3000);
-
-        window[callbackName] = (data) => {
-            clearTimeout(timeout);
-            delete window[callbackName];
-            if (script.parentNode) script.parentNode.removeChild(script);
-            resolve(data);
-        };
         const script = document.createElement('script');
-        script.src = `https://api.finance.naver.com/siseJson.naver?symbol=${code}&requestType=1&startTime=20250101&endTime=${new Date().toISOString().slice(0,10).replace(/-/g,'')}&timeframe=day&_callback=${callbackName}`;
-        script.onerror = () => { clearTimeout(timeout); resolve(null); };
+        let settled = false;
+
+        const cleanup = () => {
+            if (window[callbackName]) delete window[callbackName];
+            if (script.parentNode) script.parentNode.removeChild(script);
+        };
+
+        const finish = (val) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timeout);
+            cleanup();
+            resolve(val);
+        };
+
+        const timeout = setTimeout(() => finish(null), 5000);
+
+        window[callbackName] = (data) => finish(data);
+        const endTime = typeof getLocalDateCompact === 'function'
+            ? getLocalDateCompact()
+            : new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        script.src = `https://api.finance.naver.com/siseJson.naver?symbol=${code}&requestType=1&startTime=20250101&endTime=${endTime}&timeframe=day&_callback=${callbackName}`;
+        script.onerror = () => finish(null);
         document.body.appendChild(script);
     });
 };
 
+const runInBatches = async (items, batchSize, worker) => {
+    for (let i = 0; i < items.length; i += batchSize) {
+        await Promise.all(items.slice(i, i + batchSize).map(worker));
+    }
+};
+
 const getFilteredData = (dates, prices, timeframe) => {
     if (timeframe === 'all' || dates.length === 0) return { dates, prices };
-    
+
     const latestDateStr = dates[dates.length - 1];
     if (!latestDateStr) return { dates, prices };
-    
-    const latestDate = new Date(`${latestDateStr.substring(0,4)}-${latestDateStr.substring(4,6)}-${latestDateStr.substring(6,8)}`);
-    let cutoffDate = new Date(latestDate);
-    
+
+    const latestDate = new Date(
+        Number(latestDateStr.substring(0, 4)),
+        Number(latestDateStr.substring(4, 6)) - 1,
+        Number(latestDateStr.substring(6, 8))
+    );
+    const cutoffDate = new Date(latestDate);
+
     if (timeframe === '3m') {
         cutoffDate.setMonth(cutoffDate.getMonth() - 3);
     } else if (timeframe === '1m') {
@@ -44,39 +62,39 @@ const getFilteredData = (dates, prices, timeframe) => {
     } else if (timeframe === '1w') {
         cutoffDate.setDate(cutoffDate.getDate() - 7);
     }
-    
-    const cutoffStr = cutoffDate.toISOString().slice(0,10).replace(/-/g, '');
-    
+
+    const cutoffStr = typeof getLocalDateCompact === 'function'
+        ? getLocalDateCompact(cutoffDate)
+        : cutoffDate.toISOString().slice(0, 10).replace(/-/g, '');
+
     const filteredDates = [];
     const filteredPrices = [];
-    
+
     for (let i = 0; i < dates.length; i++) {
         if (dates[i] >= cutoffStr) {
             filteredDates.push(dates[i]);
             filteredPrices.push(prices[i]);
         }
     }
-    
+
     return { dates: filteredDates, prices: filteredPrices };
 };
 
 const updateCard = (code) => {
     const raw = globalEtfData[code];
     if (!raw) return;
-    
-    // Calculate average price from matrix
+
     let matrix = {};
     try {
         matrix = getUnifiedMatrix() || {};
-    } catch(e) {}
-    
+    } catch (e) {}
+
     let avgPrice = null;
     const d = matrix[code];
     if (d) {
         let totalQty = 0;
         let totalAmt = 0;
-        const accounts = ['dc', 'irp', 'isa', 'pension', 'yuanta', 'kiwoom', 'shinhan'];
-        accounts.forEach(acc => {
+        ACCOUNT_LIST.forEach(acc => {
             if (d[acc] && Number(d[acc].qty) > 0 && Number(d[acc].amt) > 0) {
                 totalQty += Number(d[acc].qty);
                 totalAmt += Number(d[acc].amt);
@@ -87,37 +105,40 @@ const updateCard = (code) => {
         }
     }
 
-    const { dates, prices } = getFilteredData(raw.dates, raw.prices, timeframeSelect.value);
-    let currentPrice = raw.prices[raw.prices.length - 1] || 0;
-    
-    // Base diff on average price if user holds the ETF, otherwise fallback to timeframe logic
+    const { dates, prices } = getFilteredData(raw.dates, raw.prices, timeframeSelect ? timeframeSelect.value : 'all');
+    const currentPrice = raw.prices[raw.prices.length - 1] || 0;
+
     let startPrice = avgPrice ? avgPrice : (prices.length > 0 ? prices[0] : currentPrice);
-    
-    if (!avgPrice && timeframeSelect.value === 'all' && raw.prices.length > 1) {
+    if (!avgPrice && timeframeSelect && timeframeSelect.value === 'all' && raw.prices.length > 1) {
         startPrice = raw.prices[raw.prices.length - 2];
     }
-    
+
     const diff = currentPrice - startPrice;
     const diffPct = startPrice > 0 ? (diff / startPrice) * 100 : 0;
     const isUp = diff >= 0;
-    
+
     const changeClass = isUp ? 'change-up' : 'change-down';
     const signStr = isUp ? '+' : '';
-    
+
     const changeDiv = document.getElementById(`change_${code}`);
     if (changeDiv) {
         changeDiv.className = `etf-change ${currentPrice > 0 ? changeClass : ''}`;
-        changeDiv.innerHTML = currentPrice > 0 ? `<i class="fa-solid ${isUp ? 'fa-caret-up' : 'fa-caret-down'}"></i> ${signStr}${formatCurrency(Math.round(Math.abs(diff)))}원(${signStr}${Math.round(diffPct)}%)` : '-';
+        changeDiv.innerHTML = currentPrice > 0
+            ? `<i class="fa-solid ${isUp ? 'fa-caret-up' : 'fa-caret-down'}"></i> ${signStr}${formatCurrency(Math.round(Math.abs(diff)))}원(${signStr}${Math.round(diffPct)}%)`
+            : '-';
     }
-    
+
     if (chartInstances[code]) {
         chartInstances[code].destroy();
+        delete chartInstances[code];
     }
-    
-    if (prices.length > 0) {
-        const ctx = document.getElementById(`chart_${code}`).getContext('2d');
-        const color = isUp ? '#ef4444' : '#3b82f6';
-        
+
+    const canvas = document.getElementById(`chart_${code}`);
+    if (prices.length > 0 && canvas) {
+        const ctx = canvas.getContext('2d');
+        const color = isUp ? '#10b981' : '#ef4444';
+        const fillColor = isUp ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)';
+
         chartInstances[code] = new Chart(ctx, {
             type: 'line',
             data: {
@@ -131,7 +152,7 @@ const updateCard = (code) => {
                         pointRadius: 0,
                         tension: 0.1,
                         fill: true,
-                        backgroundColor: isUp ? 'rgba(239, 68, 68, 0.1)' : 'rgba(59, 130, 246, 0.1)'
+                        backgroundColor: fillColor
                     },
                     ...(avgPrice ? [{
                         label: '평균매입단가',
@@ -157,10 +178,10 @@ const updateCard = (code) => {
                             title: (context) => {
                                 const idx = context[0].dataIndex;
                                 const dateStr = dates[idx];
-                                return unifiedDict[code] + ' (' + dateStr.substring(0,4) + '-' + dateStr.substring(4,6) + '-' + dateStr.substring(6,8) + ')';
+                                return `${unifiedDict[code]} (${dateStr.substring(0, 4)}-${dateStr.substring(4, 6)}-${dateStr.substring(6, 8)})`;
                             },
                             label: (context) => {
-                                return context.dataset.label + ': ' + formatCurrency(context.parsed.y) + '원';
+                                return `${context.dataset.label}: ${formatCurrency(context.parsed.y)}원`;
                             }
                         }
                     }
@@ -172,30 +193,58 @@ const updateCard = (code) => {
     }
 };
 
+const populateDatalist = (extraList = []) => {
+    const datalist = document.getElementById('etfDatalist');
+    if (!datalist) return;
+    datalist.innerHTML = '';
+
+    const seen = new Set();
+    Object.keys(unifiedDict).forEach(code => {
+        seen.add(code);
+        const option = document.createElement('option');
+        option.value = `${unifiedDict[code]} (${code})`;
+        datalist.appendChild(option);
+    });
+
+    extraList.forEach(item => {
+        if (!seen.has(item.itemcode)) {
+            seen.add(item.itemcode);
+            const option = document.createElement('option');
+            option.value = `${item.itemname} (${item.itemcode})`;
+            datalist.appendChild(option);
+        }
+    });
+};
+
 const initDashboard = async () => {
     let matrix = {};
     try {
         matrix = getUnifiedMatrix() || {};
-    } catch(e) {}
-    
+    } catch (e) {}
+
+    // Destroy existing charts before rebuilding DOM
+    Object.keys(chartInstances).forEach(code => {
+        if (chartInstances[code]) {
+            chartInstances[code].destroy();
+            delete chartInstances[code];
+        }
+    });
+
     const getCodeTotal = (code) => {
         const d = matrix[code];
         if (!d) return 0;
         let amt = 0;
-        
-        const accounts = ['dc', 'irp', 'isa', 'pension', 'yuanta', 'kiwoom', 'shinhan'];
-        accounts.forEach(acc => {
+        ACCOUNT_LIST.forEach(acc => {
             if (d[acc] && Number(d[acc].amt) > 0) {
                 amt += Number(d[acc].amt);
             }
         });
         return amt;
     };
-    
+
     const codes = Object.keys(unifiedDict).sort((a, b) => getCodeTotal(b) - getCodeTotal(a));
     grid.innerHTML = '';
-    
-    // Build initial DOM structure for all cards
+
     for (const code of codes) {
         const card = document.createElement('div');
         card.className = 'etf-card';
@@ -216,79 +265,77 @@ const initDashboard = async () => {
         `;
         grid.appendChild(card);
     }
-    
-    // Fetch data and populate
-    for (const code of codes) {
+
+    // Fetch price history in concurrent batches
+    await runInBatches(codes, 6, async (code) => {
         const data = await fetchNaverFinance(code);
+        const priceEl = document.getElementById(`price_${code}`);
         if (data && data.length > 1) {
             const dates = data.slice(1).map(row => row[0]);
             const prices = data.slice(1).map(row => parseInt(row[4], 10));
             globalEtfData[code] = { dates, prices };
-            
+
             const currentPrice = prices[prices.length - 1];
-            document.getElementById(`price_${code}`).innerHTML = formatCurrency(currentPrice) + '원';
-            
+            if (priceEl) priceEl.innerHTML = formatCurrency(currentPrice) + '원';
+
             updateCard(code);
-        } else {
-            document.getElementById(`price_${code}`).innerHTML = '<span style="font-size:14px;color:var(--text-muted)">데이터 로드 실패</span>';
+        } else if (priceEl) {
+            priceEl.innerHTML = '<span style="font-size:14px;color:var(--text-muted)">데이터 로드 실패</span>';
         }
-    }
+    });
 
     // Compute total returns summary
     let totalInvested = 0;
     let totalCurrent = 0;
-    
-    // First from matrix
+
     for (const code of codes) {
         let qty = 0;
         let inv = 0;
         const m = matrix[code];
         if (m) {
-            ['dc', 'irp', 'isa', 'pension', 'yuanta', 'kiwoom', 'shinhan'].forEach(acc => {
+            ACCOUNT_LIST.forEach(acc => {
                 if (m[acc]) {
-                    qty += (parseInt(m[acc].qty) || 0);
+                    qty += (parseInt(m[acc].qty, 10) || 0);
                     inv += (parseFloat(m[acc].amt) || 0);
                 }
             });
         }
-        
-        // Also check old etfHoldings if missing in matrix
+
         if (qty === 0 && inv === 0) {
             try {
                 const oldHoldings = JSON.parse(localStorage.getItem('etfHoldings')) || [];
                 const oldH = oldHoldings.find(h => h.code === code);
                 if (oldH) {
-                    qty = parseInt(oldH.quantity) || 0;
+                    qty = parseInt(oldH.quantity, 10) || 0;
                     inv = parseFloat(oldH.amount) || 0;
                 }
-            } catch(e) {}
+            } catch (e) {}
         }
-        
+
         if (qty > 0 && inv > 0 && globalEtfData[code]) {
             totalInvested += inv;
             const currentPrice = globalEtfData[code].prices[globalEtfData[code].prices.length - 1];
             totalCurrent += qty * currentPrice;
         }
     }
-    
+
     const summaryContainer = document.getElementById('totalReturnsSummary');
     if (summaryContainer && totalInvested > 0) {
         summaryContainer.style.display = 'block';
-        
+
         const totalPnl = totalCurrent - totalInvested;
         const totalPct = (totalPnl / totalInvested) * 100;
-        
+
         document.getElementById('summaryTotalCurrent').innerHTML = formatCurrency(totalCurrent) + '원';
         document.getElementById('summaryTotalInvested').innerHTML = formatCurrency(totalInvested) + '원';
-        
+
         const signStr = totalPnl > 0 ? '+' : '';
-        const colorClass = totalPnl > 0 ? 'text-green' : (totalPnl < 0 ? 'text-red' : '');
-        
+        const colorClass = totalPnl > 0 ? 'change-up' : (totalPnl < 0 ? 'change-down' : '');
+
         const pnlEl = document.getElementById('summaryTotalPnl');
         pnlEl.className = colorClass;
         pnlEl.innerHTML = `${signStr}${formatCurrency(totalPnl)}원 (${signStr}${Math.round(totalPct)}%)`;
     }
-
 };
 
 if (timeframeSelect) {
@@ -299,81 +346,110 @@ if (timeframeSelect) {
     });
 }
 
-initDashboard();
-// ETF Search Logic
+// Populate datalist from current dictionary, optionally load etf_list.json if present
 let fullEtfList = [];
+populateDatalist();
 fetch('etf_list.json')
-    .then(res => res.json())
+    .then(res => (res.ok ? res.json() : []))
     .then(data => {
-        fullEtfList = data;
-        const datalist = document.getElementById('etfDatalist');
-        if (datalist) {
-            data.forEach(item => {
-                const option = document.createElement('option');
-                option.value = `${item.itemname} (${item.itemcode})`;
-                datalist.appendChild(option);
-            });
+        if (Array.isArray(data) && data.length > 0) {
+            fullEtfList = data;
+            populateDatalist(fullEtfList);
         }
     })
-    .catch(e => console.error('Failed to load etf_list.json', e));
+    .catch(() => {});
 
 const addEtfBtn = document.getElementById('addEtfBtn');
 const etfSearchInput = document.getElementById('etfSearchInput');
 
 if (addEtfBtn && etfSearchInput) {
-    addEtfBtn.addEventListener('click', () => {
+    addEtfBtn.addEventListener('click', async () => {
         const val = etfSearchInput.value.trim();
         if (!val) return;
-        
-        let code = val;
-        const match = val.match(/\(([A-Za-z0-9]+)\)$/);
+
+        let code = '';
+        let parsedName = '';
+
+        const match = val.match(/^(.+?)\s*\(([A-Za-z0-9]{6})\)$/);
         if (match) {
-            code = match[1];
+            parsedName = match[1].trim();
+            code = match[2].toUpperCase();
+        } else if (/^[A-Za-z0-9]{6}$/.test(val)) {
+            code = val.toUpperCase();
         } else {
-            const found = fullEtfList.find(e => e.itemcode === val || e.itemname === val);
-            if (found) code = found.itemcode;
+            const foundInList = fullEtfList.find(e => e.itemcode === val || e.itemname === val);
+            if (foundInList) {
+                code = foundInList.itemcode;
+                parsedName = foundInList.itemname;
+            } else {
+                const foundCode = Object.keys(unifiedDict).find(k => unifiedDict[k] === val);
+                if (foundCode) {
+                    code = foundCode;
+                    parsedName = unifiedDict[foundCode];
+                }
+            }
         }
-        
-        const etfInfo = fullEtfList.find(e => e.itemcode === code);
-        if (!etfInfo) {
-            alert('ETF를 찾을 수 없습니다. 다시 검색해 주세요.');
+
+        if (!code) {
+            alert('종목을 찾을 수 없습니다. "종목명 (6자리코드)" 또는 6자리 종목코드로 입력해 주세요.');
             return;
         }
-        
-        const customEtfs = JSON.parse(localStorage.getItem('customEtfs')) || {};
-        if (customEtfs[code] || unifiedDict[code]) {
-            alert('이미 등록된 ETF입니다.');
-            return;
-        }
-        customEtfs[code] = etfInfo.itemname;
-        localStorage.setItem('customEtfs', JSON.stringify(customEtfs));
-        unifiedDict[code] = etfInfo.itemname;
-        
-        // Handle holding data if provided
+
         const accountSel = document.getElementById('etfAccountSelect');
         const qtyInp = document.getElementById('etfQtyInput');
         const avgPriceInp = document.getElementById('etfAvgPriceInput');
-        
-        if (accountSel && qtyInp && avgPriceInp) {
-            const acc = accountSel.value;
-            const qty = parseInt(qtyInp.value, 10);
-            const avgPrice = parseFloat(avgPriceInp.value);
-            
-            if (!isNaN(qty) && qty > 0 && !isNaN(avgPrice) && avgPrice > 0) {
-                let matrix = getUnifiedMatrix() || {};
-                if (!matrix[code]) {
-                    matrix[code] = { dc: {qty:'', amt:''}, irp: {qty:'', amt:''}, isa: {qty:'', amt:''}, pension: {qty:'', amt:''}, yuanta: {qty:'', amt:''}, kiwoom: {qty:'', amt:''}, shinhan: {qty:'', amt:''} };
-                }
-                const amt = Math.round(qty * avgPrice);
-                matrix[code][acc] = { qty: qty, amt: amt };
-                localStorage.setItem('stockHoldingsMatrix', JSON.stringify(matrix));
-            }
+        const acc = accountSel ? accountSel.value : '';
+        const qty = qtyInp ? parseInt(qtyInp.value, 10) : NaN;
+        const avgPrice = avgPriceInp ? parseFloat(avgPriceInp.value) : NaN;
+        const hasHoldingInput = acc && !isNaN(qty) && qty > 0 && !isNaN(avgPrice) && avgPrice > 0;
+
+        const isNewTicker = !unifiedDict[code];
+
+        if (!isNewTicker && !hasHoldingInput) {
+            alert('이미 등록된 종목입니다. 보유 수량과 평균매입가를 입력하면 해당 계좌에 반영할 수 있습니다.');
+            return;
         }
-        
-        alert(`${etfInfo.itemname} 종목이 추가되었습니다!`);
+
+        let itemName = unifiedDict[code] || parsedName;
+        if (isNewTicker) {
+            const foundInList = fullEtfList.find(e => e.itemcode === code);
+            if (foundInList) {
+                itemName = foundInList.itemname;
+            } else {
+                // Verify ticker exists on Naver Finance
+                const probe = await fetchNaverFinance(code);
+                if (!probe || probe.length <= 1) {
+                    alert(`종목코드(${code})의 시세 데이터를 찾을 수 없습니다. 코드를 다시 확인해 주세요.`);
+                    return;
+                }
+                if (!itemName) {
+                    const inputName = prompt(`종목코드 ${code}의 표시할 종목명을 입력해 주세요:`, code);
+                    if (inputName === null) return;
+                    itemName = inputName.trim() || code;
+                }
+            }
+
+            const customEtfs = JSON.parse(localStorage.getItem('customEtfs') || '{}');
+            customEtfs[code] = itemName;
+            localStorage.setItem('customEtfs', JSON.stringify(customEtfs));
+            unifiedDict[code] = itemName;
+            populateDatalist(fullEtfList);
+        }
+
+        if (hasHoldingInput) {
+            const matrix = getUnifiedMatrix() || {};
+            if (!matrix[code]) matrix[code] = {};
+            const amt = Math.round(qty * avgPrice);
+            matrix[code][acc] = { qty, avgPrice, amt };
+            saveUnifiedMatrix(matrix);
+        }
+
+        alert(isNewTicker ? `${itemName} 종목이 추가되었습니다!` : `${itemName} (${ACCOUNT_NAMES[acc] || acc}) 보유현황이 업데이트되었습니다!`);
         etfSearchInput.value = '';
-        if(qtyInp) qtyInp.value = '';
-        if(avgPriceInp) avgPriceInp.value = '';
-        initDashboard(); // Re-render dashboard
+        if (qtyInp) qtyInp.value = '';
+        if (avgPriceInp) avgPriceInp.value = '';
+        initDashboard();
     });
 }
+
+initDashboard();

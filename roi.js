@@ -10,14 +10,17 @@ const defaultPrincipals = {
     yuanta: 69735132
 };
 
-const accountNames = typeof ACCOUNT_NAMES !== 'undefined' ? ACCOUNT_NAMES : {
-    shinhan: '신한투자',
-    isa: 'ISA',
-    dc: 'DC',
-    irp: 'IRP',
-    pension: '연금저축',
-    kiwoom: '키움',
-    yuanta: '유안타'
+const getRoiAccountNames = () => {
+    if (typeof getAccountNames === 'function') return getAccountNames();
+    return {
+        shinhan: '신한투자',
+        isa: 'ISA',
+        dc: 'DC',
+        irp: 'IRP',
+        pension: '연금저축',
+        kiwoom: '키움',
+        yuanta: '유안타'
+    };
 };
 
 let chartInstance = null;
@@ -68,11 +71,16 @@ const fetchNaverLatestPrice = (code) => {
 };
 
 const getPrincipals = () => {
+    const names = getRoiAccountNames();
+    const base = {};
+    Object.keys(names).forEach(acc => {
+        base[acc] = defaultPrincipals[acc] !== undefined ? defaultPrincipals[acc] : 0;
+    });
     try {
         const saved = JSON.parse(localStorage.getItem('roiPrincipals'));
-        if (saved) return { ...defaultPrincipals, ...saved };
+        if (saved) return { ...base, ...saved };
     } catch (e) {}
-    return { ...defaultPrincipals };
+    return base;
 };
 
 const savePrincipals = (data) => {
@@ -121,6 +129,7 @@ const calculateAccountCurrentValues = async () => {
         }
     }
 
+    const accountNames = getRoiAccountNames();
     const accountValues = {};
     for (const acc in accountNames) {
         accountValues[acc] = 0;
@@ -140,6 +149,7 @@ const calculateAccountCurrentValues = async () => {
 };
 
 const renderRoiData = async () => {
+    const accountNames = getRoiAccountNames();
     const principals = getPrincipals();
     const currentValues = await calculateAccountCurrentValues();
 
@@ -199,17 +209,18 @@ const renderChartAndInfographic = (totalPrincipal) => {
     const allSortedDates = Object.keys(stockDailyPnlData).sort();
     const dates = allSortedDates.filter(d => d >= '2026-06-01');
 
-    const matrix = getUnifiedMatrix();
-
     const chartDates = [];
     const chartCurrentValues = [];
     const chartPnlValues = [];
 
     dates.forEach(date => {
         const items = stockDailyPnlData[date].items || {};
+        const dateMatrix = typeof getHoldingsMatrixAsOfDate === 'function'
+            ? getHoldingsMatrixAsOfDate(date)
+            : getUnifiedMatrix();
         let dailyTotalValue = 0;
 
-        for (const code in matrix) {
+        for (const code in dateMatrix) {
             let price = 0;
             if (items[code] && items[code].quantity > 0) {
                 price = items[code].currentValue / items[code].quantity;
@@ -225,8 +236,8 @@ const renderChartAndInfographic = (totalPrincipal) => {
             }
 
             let totalQtyForCode = 0;
-            for (const acc in matrix[code]) {
-                totalQtyForCode += Number(matrix[code][acc].qty) || 0;
+            for (const acc in dateMatrix[code]) {
+                totalQtyForCode += Number(dateMatrix[code][acc].qty) || 0;
             }
             dailyTotalValue += totalQtyForCode * price;
         }
@@ -343,6 +354,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const inputsContainer = document.getElementById('principalInputs');
 
     openBtn.addEventListener('click', () => {
+        const accountNames = getRoiAccountNames();
         const principals = getPrincipals();
         inputsContainer.innerHTML = '';
 

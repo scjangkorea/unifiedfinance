@@ -437,19 +437,34 @@ if (addEtfBtn && etfSearchInput) {
         }
 
         if (hasHoldingInput) {
-            const matrix = getUnifiedMatrix() || {};
-            if (!matrix[code]) matrix[code] = {};
-            const amt = Math.round(qty * avgPrice);
-            matrix[code][acc] = { qty, avgPrice, amt };
-            saveUnifiedMatrix(matrix);
+            if (typeof applyManualHoldingEdit === 'function') {
+                applyManualHoldingEdit(code, acc, qty, avgPrice);
+            } else {
+                const matrix = getUnifiedMatrix() || {};
+                if (!matrix[code]) matrix[code] = {};
+                const amt = Math.round(qty * avgPrice);
+                matrix[code][acc] = { qty, avgPrice, amt };
+                saveUnifiedMatrix(matrix);
+            }
         }
 
         alert(isNewTicker ? `${itemName} 종목이 추가되었습니다!` : `${itemName} (${ACCOUNT_NAMES[acc] || acc}) 보유현황이 업데이트되었습니다!`);
         etfSearchInput.value = '';
         if (qtyInp) qtyInp.value = '';
         if (avgPriceInp) avgPriceInp.value = '';
+        populateAccountSelect();
         initDashboard();
     });
 }
 
+const populateAccountSelect = () => {
+    const sel = document.getElementById('etfAccountSelect');
+    if (!sel || typeof getAccounts !== 'function') return;
+    const prev = sel.value || 'shinhan';
+    const accounts = getAccounts();
+    sel.innerHTML = accounts.map(a => `<option value="${a.key}">${a.label}</option>`).join('');
+    if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+};
+
+populateAccountSelect();
 initDashboard();

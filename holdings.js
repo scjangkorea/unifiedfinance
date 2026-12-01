@@ -1,14 +1,17 @@
 const formatCurrency = (value) => new Intl.NumberFormat('ko-KR').format(Math.round(value));
 
-const HOLDINGS_ACCOUNTS = [
-    { key: 'dc', label: 'DC' },
-    { key: 'irp', label: 'IRP' },
-    { key: 'isa', label: 'ISA' },
-    { key: 'pension', label: '연금저축' },
-    { key: 'yuanta', label: '유안타' },
-    { key: 'kiwoom', label: '키움' },
-    { key: 'shinhan', label: '신한투자' }
-];
+const getHoldingsAccounts = () => {
+    if (typeof getAccounts === 'function') return getAccounts();
+    return [
+        { key: 'dc', label: 'DC' },
+        { key: 'irp', label: 'IRP' },
+        { key: 'isa', label: 'ISA' },
+        { key: 'pension', label: '연금저축' },
+        { key: 'yuanta', label: '유안타' },
+        { key: 'kiwoom', label: '키움' },
+        { key: 'shinhan', label: '신한투자' }
+    ];
+};
 
 let currentSort = { field: null, acc: null, direction: -1 };
 let lastSortedCodes = [];
@@ -21,15 +24,11 @@ const loadHoldings = () => {
     }
 };
 
-const saveHoldings = (data) => {
-    saveUnifiedMatrix(data);
-};
-
 const getCodeTotalAmt = (code, dMap) => {
     const d = dMap[code];
     if (!d) return 0;
     let amt = 0;
-    HOLDINGS_ACCOUNTS.forEach(({ key }) => {
+    getHoldingsAccounts().forEach(({ key }) => {
         if (d[key] && Number(d[key].amt) > 0) amt += Number(d[key].amt);
     });
     return amt;
@@ -39,7 +38,7 @@ const getCodeTotalQty = (code, dMap) => {
     const d = dMap[code];
     if (!d) return 0;
     let qty = 0;
-    HOLDINGS_ACCOUNTS.forEach(({ key }) => {
+    getHoldingsAccounts().forEach(({ key }) => {
         if (d[key] && Number(d[key].qty) > 0) qty += Number(d[key].qty);
     });
     return qty;
@@ -81,7 +80,6 @@ const getSortedCodes = (data) => {
                 valB = Number(data[b]?.[currentSort.acc]?.[currentSort.field]) || 0;
             }
         } else {
-            // Default sort by total amount descending
             valA = getCodeTotalAmt(a, data);
             valB = getCodeTotalAmt(b, data);
             return valB - valA;
@@ -92,7 +90,51 @@ const getSortedCodes = (data) => {
     return codes;
 };
 
+const renderSortArrow = (field, acc = null) => {
+    if (currentSort.field === field && (currentSort.acc || null) === acc) {
+        return currentSort.direction === 1
+            ? '<span class="sort-arrow asc">▲</span>'
+            : '<span class="sort-arrow desc">▼</span>';
+    }
+    return '<span class="sort-arrow"></span>';
+};
+
+const renderHoldingsHeader = () => {
+    const thead = document.getElementById('holdingsTableHead');
+    if (!thead) return;
+    const accounts = getHoldingsAccounts();
+
+    const groupCols = accounts.map(({ label }) =>
+        `<th colspan="2" style="background:#f8fafc; border-bottom: 1px solid #e2e8f0; border-left: 1px solid rgba(0,0,0,0.1); text-align: center;">${label}</th>`
+    ).join('');
+
+    const subCols = accounts.map(({ key }) => `
+        <th class="sortable" data-acc="${key}" data-sort="qty" style="border-left: 1px solid rgba(0,0,0,0.1);">수량${renderSortArrow('qty', key)}</th>
+        <th class="sortable" data-acc="${key}" data-sort="avgPrice">평단가${renderSortArrow('avgPrice', key)}</th>
+    `).join('');
+
+    thead.innerHTML = `
+        <tr>
+            <th rowspan="2" class="sortable" data-sort="name" style="position:sticky; left:0; z-index:2; background:#f8fafc; border-bottom: 2px solid #e2e8f0; width: 160px;">종목명${renderSortArrow('name')}</th>
+            <th rowspan="2" style="background:#f8fafc; border-bottom: 2px solid #e2e8f0; width: 80px;">종목코드</th>
+            ${groupCols}
+            <th rowspan="2" class="sortable" data-sort="totalQty" style="background:#f8fafc; border-bottom: 2px solid #e2e8f0; border-left: 1px solid rgba(0,0,0,0.1);">종목 총수량${renderSortArrow('totalQty')}</th>
+            <th rowspan="2" class="sortable" data-sort="total" style="background:#f8fafc; border-bottom: 2px solid #e2e8f0;">종목 총금액${renderSortArrow('total')}</th>
+        </tr>
+        <tr>
+            ${subCols}
+        </tr>
+    `;
+
+    thead.querySelectorAll('th.sortable').forEach(th => {
+        th.addEventListener('click', handleSort);
+    });
+};
+
 const renderHoldings = () => {
+    renderHoldingsHeader();
+
+    const accounts = getHoldingsAccounts();
     const data = loadHoldings();
     const tbody = document.getElementById('holdingsTableBody');
     if (!tbody) return;
@@ -109,7 +151,7 @@ const renderHoldings = () => {
         const total = getCodeTotalAmt(code, data);
         const totalQty = getCodeTotalQty(code, data);
 
-        const accountCells = HOLDINGS_ACCOUNTS.map(({ key }) => {
+        const accountCells = accounts.map(({ key }) => {
             const accData = raw[key] || { qty: '', amt: '' };
             return `
                 <td style="border-left: 1px solid rgba(0,0,0,0.1); padding:0;"><input type="number" class="grid-input" data-code="${code}" data-acc="${key}" data-field="qty" value="${getVal(accData.qty)}"></td>
@@ -128,7 +170,7 @@ const renderHoldings = () => {
         tbody.appendChild(tr);
     });
 
-    // Live edit listeners
+    // Bidirectional manual edit listeners
     document.querySelectorAll('.grid-input').forEach(input => {
         input.addEventListener('input', (e) => {
             const code = e.target.dataset.code;
@@ -140,24 +182,23 @@ const renderHoldings = () => {
             const qtyVal = parseInt(qtyInput.value, 10);
             const avgVal = parseFloat(avgInput.value);
 
-            const currentData = loadHoldings();
-            if (!currentData[code]) currentData[code] = {};
-            if (!currentData[code][acc]) currentData[code][acc] = {};
-
-            currentData[code][acc].qty = isNaN(qtyVal) ? '' : qtyVal;
-            currentData[code][acc].avgPrice = isNaN(avgVal) ? '' : avgVal;
-
-            if (!isNaN(qtyVal) && !isNaN(avgVal) && qtyVal > 0 && avgVal > 0) {
-                currentData[code][acc].amt = Math.round(qtyVal * avgVal);
+            let updatedData;
+            if (typeof applyManualHoldingEdit === 'function') {
+                updatedData = applyManualHoldingEdit(code, acc, qtyVal, avgVal);
             } else {
-                currentData[code][acc].amt = '';
+                updatedData = loadHoldings();
+                if (!updatedData[code]) updatedData[code] = {};
+                if (!updatedData[code][acc]) updatedData[code][acc] = {};
+                updatedData[code][acc].qty = isNaN(qtyVal) ? '' : qtyVal;
+                updatedData[code][acc].avgPrice = isNaN(avgVal) ? '' : avgVal;
+                updatedData[code][acc].amt = (!isNaN(qtyVal) && !isNaN(avgVal) && qtyVal > 0 && avgVal > 0)
+                    ? Math.round(qtyVal * avgVal)
+                    : '';
+                saveUnifiedMatrix(updatedData);
             }
 
-            saveHoldings(currentData);
-
-            // Live update total quantity and total purchase amount
-            const newTotalQty = getCodeTotalQty(code, currentData);
-            const newTotalAmt = getCodeTotalAmt(code, currentData);
+            const newTotalQty = getCodeTotalQty(code, updatedData);
+            const newTotalAmt = getCodeTotalAmt(code, updatedData);
             const totalQtyEl = document.getElementById(`totalQty_${code}`);
             const totalAmtEl = document.getElementById(`total_${code}`);
             if (totalQtyEl) totalQtyEl.textContent = newTotalQty > 0 ? formatCurrency(newTotalQty) : '-';
@@ -179,31 +220,16 @@ function handleSort(e) {
         currentSort.direction = field === 'name' ? 1 : -1;
     }
 
-    document.querySelectorAll('th.sortable .sort-arrow').forEach(el => {
-        el.className = 'sort-arrow';
-        el.innerHTML = '';
-    });
-
-    const arrow = th.querySelector('.sort-arrow');
-    if (arrow) {
-        if (currentSort.direction === 1) {
-            arrow.className = 'sort-arrow asc';
-            arrow.innerHTML = '▲';
-        } else {
-            arrow.className = 'sort-arrow desc';
-            arrow.innerHTML = '▼';
-        }
-    }
-
     renderHoldings();
 }
 
 const buildExportRows = () => {
+    const accounts = getHoldingsAccounts();
     const data = loadHoldings();
     const codes = lastSortedCodes.length > 0 ? lastSortedCodes : getSortedCodes(data);
 
     const headers = ['종목명', '종목코드'];
-    HOLDINGS_ACCOUNTS.forEach(({ label }) => {
+    accounts.forEach(({ label }) => {
         headers.push(`${label} 수량`, `${label} 평균단가`, `${label} 매입금액`);
     });
     headers.push('총매입수량', '총매입금액');
@@ -212,7 +238,7 @@ const buildExportRows = () => {
 
     const accTotalQty = {};
     const accTotalAmt = {};
-    HOLDINGS_ACCOUNTS.forEach(({ key }) => {
+    accounts.forEach(({ key }) => {
         accTotalQty[key] = 0;
         accTotalAmt[key] = 0;
     });
@@ -227,7 +253,7 @@ const buildExportRows = () => {
         let rowTotalQty = 0;
         let rowTotalAmt = 0;
 
-        HOLDINGS_ACCOUNTS.forEach(({ key }) => {
+        accounts.forEach(({ key }) => {
             const accData = raw[key] || {};
             const qty = Number(accData.qty) > 0 ? Number(accData.qty) : 0;
             const avgRaw = getAccountAvgPrice(accData);
@@ -250,19 +276,18 @@ const buildExportRows = () => {
         rows.push(row);
     });
 
-    // Summary row across all holdings & accounts
     const summaryRow = ['전체 합계', ''];
-    HOLDINGS_ACCOUNTS.forEach(({ key }) => {
+    accounts.forEach(({ key }) => {
         summaryRow.push(accTotalQty[key], '', accTotalAmt[key]);
     });
     summaryRow.push(grandTotalQty, grandTotalAmt);
     rows.push(summaryRow);
 
-    return rows;
+    return { rows, accountCount: accounts.length };
 };
 
 const exportHoldingsExcel = () => {
-    const rows = buildExportRows();
+    const { rows, accountCount } = buildExportRows();
     const dateStr = typeof getLocalDateStr === 'function'
         ? getLocalDateStr()
         : new Date().toISOString().slice(0, 10);
@@ -270,7 +295,6 @@ const exportHoldingsExcel = () => {
     if (typeof XLSX !== 'undefined') {
         const ws = XLSX.utils.aoa_to_sheet(rows);
 
-        // Apply integer comma format (#,##0) to all numeric cells
         const range = XLSX.utils.decode_range(ws['!ref']);
         for (let R = 1; R <= range.e.r; R++) {
             for (let C = 2; C <= range.e.c; C++) {
@@ -282,11 +306,10 @@ const exportHoldingsExcel = () => {
             }
         }
 
-        // Column widths for clean viewing in Excel
         const cols = [{ wch: 28 }, { wch: 10 }];
-        HOLDINGS_ACCOUNTS.forEach(() => {
+        for (let i = 0; i < accountCount; i++) {
             cols.push({ wch: 12 }, { wch: 13 }, { wch: 16 });
-        });
+        }
         cols.push({ wch: 14 }, { wch: 18 });
         ws['!cols'] = cols;
 
@@ -296,7 +319,6 @@ const exportHoldingsExcel = () => {
         return;
     }
 
-    // Fallback to UTF-8 BOM CSV if SheetJS CDN is unavailable
     const escapeCsv = (val) => {
         const str = val === null || val === undefined ? '' : String(val);
         return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
@@ -314,10 +336,6 @@ const exportHoldingsExcel = () => {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('th.sortable').forEach(th => {
-        th.addEventListener('click', handleSort);
-    });
-
     const exportBtn = document.getElementById('exportExcelBtn');
     if (exportBtn) {
         exportBtn.addEventListener('click', exportHoldingsExcel);

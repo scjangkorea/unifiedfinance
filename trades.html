@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>일일 거래 내역 - 주식 Price Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css?v=2026120101">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="header">
+            <div class="logo-area">
+                <div class="logo-icon"><i class="fa-solid fa-right-left"></i></div>
+                <h1 class="app-title">일일 거래 내역</h1>
+            </div>
+            <nav class="nav-menu">
+                <a href="index.html" class="nav-link"><i class="fa-solid fa-chart-line"></i> 대시보드</a>
+                <a href="roi.html" class="nav-link"><i class="fa-solid fa-money-bill-trend-up"></i> 투자손익</a>
+                <a href="holdings.html" class="nav-link"><i class="fa-solid fa-wallet"></i> 보유현황</a>
+                <a href="trades.html" class="nav-link active"><i class="fa-solid fa-right-left"></i> 거래내역</a>
+                <a href="pnl.html" class="nav-link"><i class="fa-solid fa-sack-dollar"></i> 주식손익</a>
+                <a href="daily_pnl.html" class="nav-link"><i class="fa-solid fa-calendar-days"></i> 일자별 손익</a>
+                <a href="dividend.html" class="nav-link"><i class="fa-solid fa-coins"></i> 배당금</a>
+                <a href="dividend_history.html" class="nav-link"><i class="fa-solid fa-list-check"></i> 배당실적</a>
+                <button id="dataManageBtn" class="nav-link" style="background:none; border:none; cursor:pointer; font-family:inherit; font-size:inherit; color:inherit; text-align:left; margin-left:10px;"><i class="fa-solid fa-database"></i> 백업/복원</button>
+            </nav>
+        </header>
+
+        <!-- 1. Trade Entry / Edit Form -->
+        <div class="trade-form-card" id="tradeFormCard">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <span id="formModeBadge" style="background: var(--accent-primary); color: #fff; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 6px;">신규 거래 입력</span>
+                    <span style="font-size: 13px; color: var(--text-muted);">매수·매도 등록 시 보유현황, 주식손익, 일자별 손익에 자동 반영됩니다.</span>
+                </div>
+                <div class="trade-type-toggle">
+                    <button type="button" id="btnTypeBuy" class="trade-type-btn active-buy"><i class="fa-solid fa-plus"></i> 매수 (BUY)</button>
+                    <button type="button" id="btnTypeSell" class="trade-type-btn"><i class="fa-solid fa-minus"></i> 매도 (SELL)</button>
+                </div>
+            </div>
+
+            <div class="trade-form-grid">
+                <div class="trade-field">
+                    <label for="inpTradeDate"><span>거래일</span></label>
+                    <input type="date" id="inpTradeDate" class="trade-input">
+                </div>
+
+                <div class="trade-field">
+                    <label for="selTradeAccount"><span>계좌 선택</span></label>
+                    <select id="selTradeAccount" class="trade-input"></select>
+                </div>
+
+                <div class="trade-field" style="position: relative;">
+                    <label for="inpTickerSearch">
+                        <span>종목 선택 (검색 / 신규)</span>
+                        <span id="selectedCodeLabel" style="font-size: 11px; color: var(--accent-primary); font-weight: 700;"></span>
+                    </label>
+                    <div style="position: relative;">
+                        <input type="text" id="inpTickerSearch" class="trade-input" autocomplete="off" placeholder="종목명·코드 검색 또는 클릭..." style="padding-right: 32px;">
+                        <button type="button" id="btnToggleTickerDropdown" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: none; background: none; color: var(--text-muted); cursor: pointer;">
+                            <i class="fa-solid fa-chevron-down"></i>
+                        </button>
+                    </div>
+                    <div id="tickerDropdownMenu" class="ticker-dropdown-menu" style="display: none;"></div>
+                </div>
+
+                <div class="trade-field">
+                    <label for="inpTradeQty">
+                        <span>거래 수량</span>
+                        <button type="button" id="btnFillMaxQty" style="display: none; border: none; background: none; color: var(--accent-primary); font-size: 11px; font-weight: 700; cursor: pointer; padding: 0;">전량 입력</button>
+                    </label>
+                    <input type="number" id="inpTradeQty" min="1" step="1" class="trade-input" placeholder="예: 10" style="text-align: right;">
+                </div>
+
+                <div class="trade-field">
+                    <label for="inpTradePrice">
+                        <span>거래 단가 (원)</span>
+                        <button type="button" id="btnFetchLatestPrice" style="border: none; background: none; color: var(--accent-primary); font-size: 11px; font-weight: 700; cursor: pointer; padding: 0;" title="네이버 금융 최근 종가 불러오기">현재가 불러오기</button>
+                    </label>
+                    <input type="number" id="inpTradePrice" min="1" step="any" class="trade-input" placeholder="예: 72000" style="text-align: right;">
+                </div>
+            </div>
+
+            <!-- Conditional Subbox: New Account -->
+            <div id="newAccountBox" class="trade-subbox" style="display: none;">
+                <div class="trade-field">
+                    <label for="inpNewAccountName"><span style="color: var(--accent-primary);">+ 신규 계좌명</span></label>
+                    <input type="text" id="inpNewAccountName" class="trade-input" placeholder="예: 미래에셋, 삼성증권">
+                </div>
+                <div class="trade-field">
+                    <label for="inpNewAccountPrincipal"><span>계좌 초기 투자원금 (선택, 투자손익 ROI 연동)</span></label>
+                    <input type="number" id="inpNewAccountPrincipal" class="trade-input" placeholder="미입력 시 0원 (추후 원금 설정에서 변경 가능)" style="text-align: right;">
+                </div>
+                <div style="font-size: 12px; color: var(--text-muted); padding-bottom: 6px;">
+                    <i class="fa-solid fa-circle-info"></i> 저장 즉시 보유현황·주식손익·일자별 손익·투자손익에 신규 계좌가 생성됩니다.
+                </div>
+            </div>
+
+            <!-- Conditional Subbox: New Ticker -->
+            <div id="newTickerBox" class="trade-subbox" style="display: none;">
+                <div class="trade-field">
+                    <label for="inpNewTickerCode"><span style="color: var(--accent-primary);">+ 신규 종목코드 (6자리)</span></label>
+                    <input type="text" id="inpNewTickerCode" maxlength="6" class="trade-input" placeholder="예: 069500" style="text-transform: uppercase;">
+                </div>
+                <div class="trade-field">
+                    <label for="inpNewTickerName"><span style="color: var(--accent-primary);">+ 신규 종목명</span></label>
+                    <input type="text" id="inpNewTickerName" class="trade-input" placeholder="예: KODEX 200">
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <button type="button" id="btnVerifyNewTicker" class="btn-secondary" style="padding: 8px 14px; font-size: 12px;">
+                        <i class="fa-solid fa-magnifying-glass-chart"></i> 시세 확인 및 현재가 적용
+                    </button>
+                    <span id="newTickerVerifyStatus" style="font-size: 12px; color: var(--text-muted);"></span>
+                </div>
+            </div>
+
+            <!-- Memo + Live Preview + Submit -->
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-color);">
+                <div style="flex: 1; min-width: 240px;">
+                    <input type="text" id="inpTradeMemo" class="trade-input" placeholder="메모 / 매매 사유 입력 (선택, 예: 실적 발표 후 분할 매수, 리밸런싱 차익실현)">
+                </div>
+
+                <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 10px;">
+                    <div id="liveCalcPreview" style="font-size: 13px; color: var(--text-secondary); background: #f8fafc; border: 1px solid var(--border-color); padding: 8px 14px; border-radius: 8px;">
+                        종목과 수량·단가를 입력하면 예상 보유수량·평단가·실현손익이 미리 계산됩니다.
+                    </div>
+                    <button type="button" id="btnCancelEdit" class="btn-secondary" style="display: none; padding: 9px 16px; font-size: 13px;">수정 취소</button>
+                    <button type="button" id="btnSubmitTrade" class="btn-primary" style="padding: 9px 20px; font-size: 13px;"><i class="fa-solid fa-check"></i> 거래 등록</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Summary KPI Cards -->
+        <div class="trade-kpi-grid">
+            <div class="trade-kpi-card">
+                <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 6px;">총 매수금액 <span id="kpiBuyCount" style="font-weight: 600;">(0건)</span></div>
+                <div id="kpiBuyAmount" style="font-size: 22px; font-weight: 700; color: var(--text-primary);">0원</div>
+            </div>
+            <div class="trade-kpi-card">
+                <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 6px;">총 매도금액 <span id="kpiSellCount" style="font-weight: 600;">(0건)</span></div>
+                <div id="kpiSellAmount" style="font-size: 22px; font-weight: 700; color: var(--text-primary);">0원</div>
+            </div>
+            <div class="trade-kpi-card">
+                <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 6px;">누적 실현손익 <span style="font-size: 11px;">(이동평균 기준)</span></div>
+                <div id="kpiRealizedPnl" style="font-size: 22px; font-weight: 700;">0원</div>
+            </div>
+            <div class="trade-kpi-card">
+                <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 6px;">순매수 금액 <span style="font-size: 11px;">(매수 - 매도)</span></div>
+                <div id="kpiNetBuy" style="font-size: 22px; font-weight: 700; color: var(--text-primary);">0원</div>
+            </div>
+        </div>
+
+        <!-- 3. Filter Bar & Excel Export -->
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+            <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px;">
+                <select id="fltMonth" class="trade-input" style="width: auto; min-width: 130px;">
+                    <option value="all">전체 기간</option>
+                </select>
+                <input type="date" id="fltStartDate" class="trade-input" style="width: auto;" title="시작일">
+                <span style="color: var(--text-muted); font-size: 13px;">~</span>
+                <input type="date" id="fltEndDate" class="trade-input" style="width: auto;" title="종료일">
+                <select id="fltAccount" class="trade-input" style="width: auto; min-width: 120px;">
+                    <option value="all">전체 계좌</option>
+                </select>
+                <select id="fltType" class="trade-input" style="width: auto; min-width: 110px;">
+                    <option value="all">전체 구분</option>
+                    <option value="BUY">매수만</option>
+                    <option value="SELL">매도만</option>
+                </select>
+                <input type="text" id="fltKeyword" class="trade-input" placeholder="종목명·코드·메모 검색..." style="width: 190px;">
+                <button type="button" id="btnResetFilters" class="btn-secondary" style="padding: 8px 12px; font-size: 12px;">초기화</button>
+            </div>
+
+            <button type="button" id="exportTradesExcelBtn" class="btn-primary" style="background: #10b981; padding: 9px 16px; font-size: 13px;">
+                <i class="fa-solid fa-file-excel"></i> 엑셀 다운로드
+            </button>
+        </div>
+
+        <!-- 4. Trade Ledger Table -->
+        <div class="table-container" style="margin-top: 0;">
+            <table style="white-space: nowrap; font-size: 13px;">
+                <thead>
+                    <tr>
+                        <th class="sortable" data-sort="date" style="text-align: left;">거래일<span class="sort-arrow desc">▼</span></th>
+                        <th class="sortable" data-sort="account" style="text-align: left;">계좌<span class="sort-arrow"></span></th>
+                        <th class="sortable" data-sort="name" style="text-align: left;">종목명 (코드)<span class="sort-arrow"></span></th>
+                        <th class="sortable" data-sort="type" style="text-align: center;">구분<span class="sort-arrow"></span></th>
+                        <th class="sortable" data-sort="qty">수량<span class="sort-arrow"></span></th>
+                        <th class="sortable" data-sort="price">거래단가<span class="sort-arrow"></span></th>
+                        <th class="sortable" data-sort="tradeAmt">거래금액<span class="sort-arrow"></span></th>
+                        <th>거래 후 보유 (평단가)</th>
+                        <th class="sortable" data-sort="realizedPnl">실현손익<span class="sort-arrow"></span></th>
+                        <th style="text-align: left;">메모</th>
+                        <th style="text-align: center;">관리</th>
+                    </tr>
+                </thead>
+                <tbody id="tradesTableBody">
+                    <!-- Injected by trades.js -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="tradeToast" class="trade-toast"></div>
+
+    <script src="etf_dict.js?v=2026120101"></script>
+    <script src="stock_dict.js?v=2026120101"></script>
+    <script src="data_manager.js?v=2026120101"></script>
+    <script src="seed_data.js?v=2026120101"></script>
+    <script src="trades.js?v=2026120101"></script>
+
+    <!-- Data Manage Modal -->
+    <div id="dataManageModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; justify-content: center; align-items: center;">
+        <div style="background: var(--bg-surface); padding: 30px; border-radius: 12px; width: 90%; max-width: 500px; box-shadow: var(--shadow-lg);">
+            <h3 style="margin-bottom: 20px; margin-top: 0;"><i class="fa-solid fa-database"></i> 데이터 백업 및 복원</h3>
+            <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 14px;">현재 브라우저에 저장된 모든 투자 종목, 수량, 원금, 거래내역 등의 데이터를 백업 파일(JSON)로 저장하거나, 저장된 파일에서 데이터를 불러올 수 있습니다.</p>
+            
+            <div style="display: flex; gap: 15px; margin-bottom: 25px;">
+                <button id="backupDataBtn" class="btn-primary" style="flex: 1; padding: 12px; background: #3b82f6;"><i class="fa-solid fa-download"></i> 백업 파일 저장</button>
+                <button id="restoreDataBtn" class="btn-primary" style="flex: 1; padding: 12px; background: #f59e0b;"><i class="fa-solid fa-upload"></i> 파일에서 불러오기</button>
+            </div>
+            
+            <input type="file" id="restoreFileInput" accept=".json" style="display: none;">
+            
+            <div style="text-align: right;">
+                <button id="closeDataManageBtn" class="btn-secondary">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="data_manage.js?v=2026120101"></script>
+</body>
+</html>

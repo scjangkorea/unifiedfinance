@@ -60,7 +60,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
     // Build unique list of Account+ETF
-    const accounts = ['dc', 'irp', 'isa', 'pension', 'yuanta', 'kiwoom', 'shinhan'];
+    const accounts = typeof getAccountList === 'function'
+        ? getAccountList()
+        : ['dc', 'irp', 'isa', 'pension', 'yuanta', 'kiwoom', 'shinhan'];
 
     let rowsData = [];
     
@@ -151,7 +153,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     
     // Add "기타" (Other) for each account
-    const accLabels = ['DC', 'IRP', 'ISA', '연금저축', '유안타', '키움', '신한투자'];
+    const accLabels = typeof getAccounts === 'function'
+        ? getAccounts().map(a => a.label)
+        : ['DC', 'IRP', 'ISA', '연금저축', '유안타', '키움', '신한투자'];
     accLabels.forEach(accLabel => {
         const itemName = '기타';
         const compKey = `${accLabel}_${itemName}`;

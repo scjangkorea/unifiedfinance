@@ -4,23 +4,42 @@ let currentSort = { field: null, direction: -1 };
 let chartInstance = null;
 let activeTab = 'all';
 
+const renderDailyAccountTabs = () => {
+    const container = document.getElementById('accountTabs');
+    if (!container) return;
+    const accounts = typeof getAccounts === 'function' ? getAccounts() : [];
+    const tabs = [{ key: 'all', label: '전체 계좌' }, ...accounts];
+
+    container.innerHTML = tabs.map(t => {
+        const cls = t.key === activeTab ? 'btn-primary acc-tab' : 'btn-secondary acc-tab';
+        return `<button class="${cls}" data-acc="${t.key}">${t.label}</button>`;
+    }).join('');
+
+    container.querySelectorAll('.acc-tab').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            activeTab = e.currentTarget.dataset.acc;
+            renderDailyAccountTabs();
+            renderDailyPnl();
+        });
+    });
+};
+
 const getTransformedDailyPnlData = () => {
     const rawData = getUnifiedDailyPnl();
     if (activeTab === 'all') return rawData;
-    
-    let matrix = {};
-    try {
-        matrix = getUnifiedMatrix();
-    } catch(e) {}
-    
+
     const transformed = {};
     Object.keys(rawData).forEach(date => {
         const d = rawData[date];
+        const dateMatrix = typeof getHoldingsMatrixAsOfDate === 'function'
+            ? getHoldingsMatrixAsOfDate(date)
+            : getUnifiedMatrix();
+
         const newD = { totalInvested: 0, totalCurrentValue: 0, totalPnl: 0, items: {} };
         if (d.items) {
             Object.keys(d.items).forEach(code => {
                 const item = d.items[code];
-                const accHoldings = matrix[code]?.[activeTab];
+                const accHoldings = dateMatrix[code]?.[activeTab];
                 if (accHoldings && Number(accHoldings.qty) > 0 && Number(accHoldings.amt) > 0) {
                     let price = 0;
                     if (item.quantity > 0) {
@@ -31,13 +50,13 @@ const getTransformedDailyPnlData = () => {
                     const currentValue = price * accQty;
                     const pnl = currentValue - accAmt;
                     const pnlRate = accAmt > 0 ? (pnl / accAmt) * 100 : 0;
-                    
+
                     newD.items[code] = {
                         amount: accAmt,
                         quantity: accQty,
-                        currentValue: currentValue,
-                        pnl: pnl,
-                        pnlRate: pnlRate
+                        currentValue,
+                        pnl,
+                        pnlRate
                     };
                     newD.totalInvested += accAmt;
                     newD.totalCurrentValue += currentValue;
@@ -487,134 +506,138 @@ const renderChart = (dates, stockDailyPnlData) => {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('.acc-tab').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            document.querySelectorAll('.acc-tab').forEach(b => {
-                b.classList.remove('btn-primary');
-                b.classList.add('btn-secondary');
-            });
-            e.currentTarget.classList.remove('btn-secondary');
-            e.currentTarget.classList.add('btn-primary');
-            activeTab = e.currentTarget.dataset.acc;
-            renderDailyPnl();
-        });
-    });
+    renderDailyAccountTabs();
 });
 
 document.getElementById('updateDailyBtn').addEventListener('click', async () => {
     const btn = document.getElementById('updateDailyBtn');
     btn.disabled = true;
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 업데이트 중...';
-    
-    let matrix = {};
-    try {
-        matrix = getUnifiedMatrix();
-    } catch(e) {}
-    
-    const holdings = [];
-    
-    Object.keys(matrix).forEach(code => {
-        const d = matrix[code];
-        let totalQty = 0;
-        let totalAmt = 0;
-        const accounts = ['dc', 'irp', 'isa', 'pension', 'yuanta', 'kiwoom', 'shinhan'];
+
+    const accounts = typeof getAccountList === 'function'
+        ? getAccountList()
+        : ['dc', 'irp', 'isa', 'pension', 'yuanta', 'kiwoom', 'shinhan'];
+
+    // Collect all codes ever held in baseHoldings, current matrix, or tradeHistory
+    const relevantCodes = new Set();
+    const curMatrix = getUnifiedMatrix();
+    Object.keys(curMatrix).forEach(code => {
         accounts.forEach(acc => {
-            if (d[acc] && Number(d[acc].qty) > 0 && Number(d[acc].amt) > 0) {
-                totalQty += Number(d[acc].qty);
-                totalAmt += Number(d[acc].amt);
-            }
+            if (Number(curMatrix[code]?.[acc]?.qty) > 0) relevantCodes.add(code);
         });
-        if (totalQty > 0) holdings.push({ code, quantity: totalQty, amount: totalAmt });
     });
-    
-    holdings.sort((a, b) => b.amount - a.amount);
-    
-    if (holdings.length === 0) {
-        alert("보유 종목이 없습니다. 먼저 보유현황을 등록해주세요.");
+
+    if (typeof ensureBaseHoldingsInitialized === 'function') {
+        const baseM = ensureBaseHoldingsInitialized();
+        Object.keys(baseM).forEach(code => {
+            Object.keys(baseM[code] || {}).forEach(acc => {
+                if (Number(baseM[code][acc]?.qty) > 0) relevantCodes.add(code);
+            });
+        });
+    }
+
+    if (typeof getTradeHistory === 'function') {
+        getTradeHistory().forEach(t => {
+            if (t && t.code) relevantCodes.add(t.code);
+        });
+    }
+
+    const codeList = Array.from(relevantCodes);
+    if (codeList.length === 0) {
+        alert("보유 종목이 없습니다. 먼저 보유현황이나 거래내역을 등록해주세요.");
         btn.disabled = false;
         btn.innerHTML = '<i class="fa-solid fa-rotate"></i> 손익업데이트';
         return;
     }
 
     const stockDailyPnlData = getUnifiedDailyPnl();
-    
-    // Fetch all historical prices for holdings in concurrent batches
+
+    // Fetch all historical prices in concurrent batches
     const histData = {};
-    for (let i = 0; i < holdings.length; i += 6) {
-        const batch = holdings.slice(i, i + 6);
-        await Promise.all(batch.map(async (item) => {
-            histData[item.code] = await fetchHistoricalPrices(item.code);
+    for (let i = 0; i < codeList.length; i += 6) {
+        const batch = codeList.slice(i, i + 6);
+        await Promise.all(batch.map(async (code) => {
+            histData[code] = await fetchHistoricalPrices(code);
         }));
     }
-    
-    // Collect all unique dates from histData
+
+    // Collect all unique trading dates from histData
     const allDates = new Set();
     Object.values(histData).forEach(priceMap => {
         Object.keys(priceMap).forEach(d => allDates.add(d));
     });
-    
+
     const sortedDates = Array.from(allDates).sort();
-    if(sortedDates.length === 0) {
+    if (sortedDates.length === 0) {
         alert("데이터를 가져올 수 없습니다.");
         btn.disabled = false;
         btn.innerHTML = '<i class="fa-solid fa-rotate"></i> 손익업데이트';
         return;
     }
-    
-    // Fill gaps from June 1st 2026
+
     const startFillDate = "2026-06-01";
-    let datesToProcess = sortedDates.filter(d => d >= startFillDate);
-    
+    const datesToProcess = sortedDates.filter(d => d >= startFillDate);
+
+    // Calculate daily PnL using holdings as of each specific date (preserving pre-trade history)
     datesToProcess.forEach(date => {
-        // We always recalculate all dates to ensure changes in holdings apply retroactively.
+        const dateMatrix = typeof getHoldingsMatrixAsOfDate === 'function'
+            ? getHoldingsMatrixAsOfDate(date)
+            : curMatrix;
 
         let totalInvested = 0;
         let totalCurrentValue = 0;
         const items = {};
-        
-        holdings.forEach(item => {
-            // Find price for this date, or fallback to the closest previous date
-            let checkDate = date;
-            let price = histData[item.code][checkDate];
+
+        codeList.forEach(code => {
+            let qty = 0;
+            let amt = 0;
+            accounts.forEach(acc => {
+                const slot = dateMatrix[code]?.[acc];
+                if (slot && Number(slot.qty) > 0 && Number(slot.amt) > 0) {
+                    qty += Number(slot.qty);
+                    amt += Number(slot.amt);
+                }
+            });
+
+            if (qty <= 0 || amt <= 0) return;
+
+            let price = histData[code]?.[date];
             if (!price) {
-                // Find previous closest price
-                const earlierDates = sortedDates.filter(d => d <= date).sort((a,b)=>b.localeCompare(a));
-                for(const ed of earlierDates) {
-                    if (histData[item.code][ed]) {
-                        price = histData[item.code][ed];
+                const earlierDates = sortedDates.filter(d => d <= date).sort((a, b) => b.localeCompare(a));
+                for (const ed of earlierDates) {
+                    if (histData[code]?.[ed]) {
+                        price = histData[code][ed];
                         break;
                     }
                 }
             }
-            
+
             if (price) {
-                const currentValue = price * item.quantity;
-                const pnl = currentValue - item.amount;
-                totalInvested += item.amount;
+                const currentValue = price * qty;
+                const pnl = currentValue - amt;
+                totalInvested += amt;
                 totalCurrentValue += currentValue;
-                items[item.code] = {
-                    amount: item.amount,
-                    quantity: item.quantity,
+                items[code] = {
+                    amount: amt,
+                    quantity: qty,
                     currentValue,
                     pnl,
-                    pnlRate: (pnl / item.amount) * 100
+                    pnlRate: (pnl / amt) * 100
                 };
             }
         });
-        
-        if(Object.keys(items).length > 0) {
-            stockDailyPnlData[date] = {
-                totalInvested,
-                totalCurrentValue,
-                totalPnl: totalCurrentValue - totalInvested,
-                items
-            };
-        }
+
+        stockDailyPnlData[date] = {
+            totalInvested,
+            totalCurrentValue,
+            totalPnl: totalCurrentValue - totalInvested,
+            items
+        };
     });
 
     localStorage.setItem('stockDailyPnlData', JSON.stringify(stockDailyPnlData));
     renderDailyPnl();
-    
+
     btn.disabled = false;
     btn.innerHTML = '<i class="fa-solid fa-rotate"></i> 손익업데이트';
 });

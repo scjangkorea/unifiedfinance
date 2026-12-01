@@ -15,7 +15,9 @@ const initDividendPage = () => {
         const d = matrix[code];
         let totalQty = 0;
         let totalAmt = 0;
-        const accounts = ['dc', 'irp', 'isa', 'pension', 'yuanta', 'kiwoom', 'shinhan'];
+        const accounts = typeof getAccountList === 'function'
+            ? getAccountList()
+            : ['dc', 'irp', 'isa', 'pension', 'yuanta', 'kiwoom', 'shinhan'];
         accounts.forEach(acc => {
             if (d[acc] && Number(d[acc].qty) > 0) {
                 totalQty += Number(d[acc].qty);

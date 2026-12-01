@@ -6,7 +6,7 @@
     <title>일자별 손익 - 주식 Price Dashboard</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=2026112201">
+    <link rel="stylesheet" href="style.css?v=2026120101">
     <script src="https://cdn.jsdelivr.net/npm/chart.js?v=1785023924"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <style>
@@ -39,6 +39,7 @@
                 <a href="index.html" class="nav-link"><i class="fa-solid fa-chart-line"></i> 대시보드</a>
                 <a href="roi.html" class="nav-link"><i class="fa-solid fa-money-bill-trend-up"></i> 투자손익</a>
                 <a href="holdings.html" class="nav-link"><i class="fa-solid fa-wallet"></i> 보유현황</a>
+                <a href="trades.html" class="nav-link"><i class="fa-solid fa-right-left"></i> 거래내역</a>
                 <a href="pnl.html" class="nav-link"><i class="fa-solid fa-sack-dollar"></i> 주식손익</a>
                 <a href="daily_pnl.html" class="nav-link active"><i class="fa-solid fa-calendar-days"></i> 일자별 손익</a>
                 <a href="dividend.html" class="nav-link"><i class="fa-solid fa-coins"></i> 배당금</a>
@@ -48,18 +49,11 @@
         </header>
 
         <div id="accountTabs" style="display: flex; gap: 10px; margin-bottom: 20px; overflow-x: auto; white-space: nowrap;">
-            <button class="btn-primary acc-tab" data-acc="all">전체 계좌</button>
-            <button class="btn-secondary acc-tab" data-acc="dc">DC</button>
-            <button class="btn-secondary acc-tab" data-acc="irp">IRP</button>
-            <button class="btn-secondary acc-tab" data-acc="isa">ISA</button>
-            <button class="btn-secondary acc-tab" data-acc="pension">연금저축</button>
-            <button class="btn-secondary acc-tab" data-acc="yuanta">유안타</button>
-            <button class="btn-secondary acc-tab" data-acc="kiwoom">키움</button>
-            <button class="btn-secondary acc-tab" data-acc="shinhan">신한투자</button>
+            <!-- Dynamic Account Tabs injected by daily_pnl.js -->
         </div>
 
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-            <p style="color: var(--text-secondary); font-size: 14px;">전일 종가 기준으로 누적된 일자별 자산 및 손익 현황입니다.</p>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
+            <p style="color: var(--text-secondary); font-size: 14px;">전일 종가 및 거래일 기준 보유수량 이력으로 산출된 일자별 자산 및 손익 현황입니다.</p>
             <div style="display: flex; gap: 10px;">
                 <button id="exportExcelBtn" class="btn-primary" style="background: #10b981;"><i class="fa-solid fa-file-excel"></i> 엑셀 다운로드</button>
                 <button id="updateDailyBtn" class="btn-primary" style="background: var(--color-up);"><i class="fa-solid fa-rotate"></i> 손익업데이트</button>
@@ -105,17 +99,17 @@
         </div>
     </div>
 
-    <script src="etf_dict.js?v=2026112201"></script>
-    <script src="stock_dict.js?v=2026112201"></script>
-    <script src="data_manager.js?v=2026112201"></script>
-    <script src="seed_data.js?v=2026112201"></script>
-    <script src="daily_pnl.js?v=2026112201"></script>
+    <script src="etf_dict.js?v=2026120101"></script>
+    <script src="stock_dict.js?v=2026120101"></script>
+    <script src="data_manager.js?v=2026120101"></script>
+    <script src="seed_data.js?v=2026120101"></script>
+    <script src="daily_pnl.js?v=2026120101"></script>
 
     <!-- Data Manage Modal -->
     <div id="dataManageModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; justify-content: center; align-items: center;">
         <div style="background: var(--bg-surface); padding: 30px; border-radius: 12px; width: 90%; max-width: 500px; box-shadow: var(--shadow-lg);">
             <h3 style="margin-bottom: 20px; margin-top: 0;"><i class="fa-solid fa-database"></i> 데이터 백업 및 복원</h3>
-            <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 14px;">현재 브라우저에 저장된 모든 투자 종목, 수량, 원금 등의 데이터를 백업 파일(JSON)로 저장하거나, 저장된 파일에서 데이터를 불러올 수 있습니다.</p>
+            <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 14px;">현재 브라우저에 저장된 모든 투자 종목, 수량, 원금, 거래내역 등의 데이터를 백업 파일(JSON)로 저장하거나, 저장된 파일에서 데이터를 불러올 수 있습니다.</p>
             
             <div style="display: flex; gap: 15px; margin-bottom: 25px;">
                 <button id="backupDataBtn" class="btn-primary" style="flex: 1; padding: 12px; background: #3b82f6;"><i class="fa-solid fa-download"></i> 백업 파일 저장</button>
@@ -130,6 +124,6 @@
         </div>
     </div>
 
-    <script src="data_manage.js?v=2026112201"></script>
+    <script src="data_manage.js?v=2026120101"></script>
 </body>
 </html>
